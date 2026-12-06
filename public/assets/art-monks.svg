@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640" fill="none">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="0" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="65%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="640" fill="url(#bg3)"/>
+  <path d="M0 300 Q110 230 220 285 T360 260 L360 640 L0 640 Z" fill="#64748b" opacity="0.28"/>
+  <path d="M0 400 Q140 360 250 410 T360 390 L360 640 L0 640 Z" fill="#334155" opacity="0.35"/>
+  <path d="M0 500 Q180 470 360 515 L360 640 L0 640 Z" fill="#1e293b" opacity="0.65"/>
+  <circle cx="268" cy="140" r="36" fill="#ffffff" opacity="0.75"/>
+  <circle cx="142" cy="442" r="10" fill="#0f172a"/>
+  <path d="M128 502 C130 462 154 462 156 502 Z" fill="#0f172a"/>
+  <circle cx="192" cy="450" r="9" fill="#1e293b"/>
+  <path d="M179 506 C181 470 203 470 205 506 Z" fill="#1e293b"/>
+  <text x="28" y="592" fill="#e2e8f0" font-family="monospace" font-size="12">TWO MONKS · 9:16</text>
+</svg>

@@ -1,0 +1,233 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArcElement,
+  Chart,
+  DoughnutController,
+  Filler,
+  Legend,
+  LineElement,
+  PointElement,
+  RadarController,
+  RadialLinearScale,
+  Tooltip,
+  type ChartConfiguration,
+} from 'chart.js';
+import { ARCHIVE_CATEGORIES, STACK_RADAR_DATA } from '../data/blogData';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+import type { ThemeMode } from '../types/blog';
+
+Chart.register(
+  ArcElement,
+  DoughnutController,
+  RadarController,
+  RadialLinearScale,
+  PointElement,
+  LineElement,
+  Filler,
+  Tooltip,
+  Legend,
+);
+
+type ChartView = 'categories' | 'capabilities';
+
+interface TopicChartProps {
+  theme: ThemeMode;
+  selectedCategoryId: string | null;
+}
+
+export function TopicChart({ theme, selectedCategoryId }: TopicChartProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const chartRef = useRef<Chart | null>(null);
+  const [chartView, setChartView] = useState<ChartView>('categories');
+  const reducedMotion = usePrefersReducedMotion();
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    if (chartRef.current) {
+      chartRef.current.destroy();
+      chartRef.current = null;
+    }
+
+    const isDark = theme === 'dark';
+    const textColor = isDark ? '#94a3b8' : '#475569';
+    const gridColor = isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(100, 116, 139, 0.2)';
+    const surfaceBorder = isDark ? '#111827' : '#ffffff';
+
+    if (chartView === 'categories') {
+      const baseColors = [
+        '#2563eb',
+        '#3b82f6',
+        '#60a5fa',
+        '#64748b',
+        '#475569',
+        '#94a3b8',
+        '#1d4ed8',
+        '#334155',
+      ];
+
+      const bgColors = ARCHIVE_CATEGORIES.map((cat, idx) => {
+        if (!selectedCategoryId) return baseColors[idx % baseColors.length];
+        return cat.id === selectedCategoryId
+          ? '#2563eb'
+          : isDark
+            ? 'rgba(148, 163, 184, 0.22)'
+            : 'rgba(148, 163, 184, 0.35)';
+      });
+
+      const doughnutConfig: ChartConfiguration<'doughnut'> = {
+        type: 'doughnut',
+        data: {
+          labels: ARCHIVE_CATEGORIES.map((c) => c.label),
+          datasets: [
+            {
+              label: '카테고리 비중',
+              data: ARCHIVE_CATEGORIES.map((c) => c.count),
+              backgroundColor: bgColors,
+              borderColor: surfaceBorder,
+              borderWidth: 2,
+              hoverOffset: 6,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: reducedMotion ? false : { duration: 450 },
+          cutout: '62%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                color: textColor,
+                padding: 14,
+                usePointStyle: true,
+                pointStyle: 'circle',
+                font: { size: 12 },
+              },
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.label}: ${ctx.parsed}개 주제 노트`,
+              },
+            },
+          },
+        },
+      };
+
+      chartRef.current = new Chart(canvas, doughnutConfig);
+    } else {
+      const radarConfig: ChartConfiguration<'radar'> = {
+        type: 'radar',
+        data: {
+          labels: STACK_RADAR_DATA.labels,
+          datasets: [
+            {
+              label: '활용 비중 및 숙련도',
+              data: STACK_RADAR_DATA.values,
+              backgroundColor: isDark
+                ? 'rgba(59, 130, 246, 0.22)'
+                : 'rgba(37, 99, 235, 0.16)',
+              borderColor: isDark ? '#3b82f6' : '#2563eb',
+              borderWidth: 2,
+              pointBackgroundColor: isDark ? '#60a5fa' : '#2563eb',
+              pointRadius: 3.5,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: reducedMotion ? false : { duration: 450 },
+          scales: {
+            r: {
+              min: 0,
+              max: 100,
+              ticks: {
+                display: false,
+                stepSize: 25,
+              },
+              grid: { color: gridColor },
+              angleLines: { color: gridColor },
+              pointLabels: {
+                color: textColor,
+                font: { size: 12, weight: 600 },
+              },
+            },
+          },
+          plugins: {
+            legend: {
+              display: false,
+            },
+          },
+        },
+      };
+
+      chartRef.current = new Chart(canvas, radarConfig);
+    }
+
+    return () => {
+      if (chartRef.current) {
+        chartRef.current.destroy();
+        chartRef.current = null;
+      }
+    };
+  }, [theme, chartView, selectedCategoryId, reducedMotion]);
+
+  return (
+    <div className="chart-panel">
+      <div className="chart-panel-header">
+        <div>
+          <h3 className="chart-panel-title">아카이브 &amp; 역량 시각화</h3>
+          <p className="chart-panel-sub">
+            {chartView === 'categories'
+              ? '5대 콘텐츠 카테고리의 주제 분포 (Chart.js Doughnut)'
+              : '생성형 AI 및 웹 개발 핵심 영역 (Chart.js Radar)'}
+          </p>
+        </div>
+
+        <div className="chart-toggle-group" role="tablist" aria-label="차트 보기 전환">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={chartView === 'categories'}
+            className={`chart-toggle-btn ${chartView === 'categories' ? 'is-active' : ''}`}
+            onClick={() => setChartView('categories')}
+          >
+            카테고리 분포
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={chartView === 'capabilities'}
+            className={`chart-toggle-btn ${chartView === 'capabilities' ? 'is-active' : ''}`}
+            onClick={() => setChartView('capabilities')}
+          >
+            핵심 역량
+          </button>
+        </div>
+      </div>
+
+      <div className="chart-canvas-wrap">
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label={
+            chartView === 'categories'
+              ? '블로그 5대 콘텐츠 카테고리 분포 도넛 차트'
+              : '생성형 AI 및 웹 개발 역량 레이더 차트'
+          }
+        />
+      </div>
+
+      <p className="sr-only">
+        {chartView === 'categories'
+          ? ARCHIVE_CATEGORIES.map((c) => `${c.label} ${c.count}개`).join(', ')
+          : STACK_RADAR_DATA.labels.map(
+              (label, i) => `${label} ${STACK_RADAR_DATA.values[i]}점`,
+            ).join(', ')}
+      </p>
+    </div>
+  );
+}

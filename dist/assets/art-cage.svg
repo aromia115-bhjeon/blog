@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640" fill="none">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="360" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="55%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="290" y1="70" x2="60" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.04"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="640" fill="url(#bg2)"/>
+  <polygon points="310,40 360,40 360,360 40,560 40,340" fill="url(#beam)"/>
+  <line x1="180" y1="0" x2="180" y2="170" stroke="#fbbf24" stroke-width="2"/>
+  <path d="M115 260 C115 190 245 190 245 260 L245 430 L115 430 Z" stroke="#fcd34d" stroke-width="3" fill="none"/>
+  <line x1="145" y1="205" x2="145" y2="430" stroke="#fbbf24" stroke-width="1.8" opacity="0.75"/>
+  <line x1="180" y1="196" x2="180" y2="430" stroke="#fbbf24" stroke-width="1.8" opacity="0.75"/>
+  <line x1="215" y1="205" x2="215" y2="430" stroke="#fbbf24" stroke-width="1.8" opacity="0.75"/>
+  <path d="M245 310 L292 292 L292 412 L245 430" stroke="#fde68a" stroke-width="2.5" fill="rgba(253,230,138,0.08)"/>
+  <circle cx="265" cy="215" r="3" fill="#fef3c7" opacity="0.8"/>
+  <circle cx="295" cy="180" r="2" fill="#fef3c7" opacity="0.7"/>
+  <circle cx="235" cy="155" r="2.5" fill="#fef3c7" opacity="0.6"/>
+  <text x="28" y="592" fill="#cbd5e1" font-family="monospace" font-size="12">EMPTY CAGE · 9:16</text>
+</svg>
