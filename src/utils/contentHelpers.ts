@@ -148,6 +148,19 @@ export function normalizeContentItems(
   });
 }
 
+export function hydrateContentItems(
+  storedItems: ContentItem[],
+  seedItems: ContentItem[],
+): ContentItem[] {
+  const normalized = normalizeContentItems(storedItems);
+  const existingCategories = new Set(normalized.map((item) => item.category));
+  const missingSeeds = seedItems.filter((seed) => !existingCategories.has(seed.category));
+  if (missingSeeds.length === 0) {
+    return normalized;
+  }
+  return normalizeContentItems([...normalized, ...missingSeeds]);
+}
+
 export function getNextCategoryStep(
   items: ContentItem[],
   category: ContentCategory,

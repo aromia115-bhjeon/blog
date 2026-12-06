@@ -19,6 +19,7 @@ import type { ActiveMenu, ContentCategory, ContentItem, WorkflowStep } from './t
 import { deleteAudioRecord } from './utils/audioStorage';
 import {
   getNextCategoryStep,
+  hydrateContentItems,
   normalizeContentItems,
   parseStepYearAndSeq,
 } from './utils/contentHelpers';
@@ -36,7 +37,7 @@ export function App() {
   const [contentItems, setContentItems] = usePersistedState<ContentItem[]>(
     'bhjeon-content-items',
     INITIAL_CONTENT_ITEMS,
-    normalizeContentItems,
+    (items) => hydrateContentItems(items, INITIAL_CONTENT_ITEMS),
     setStorageWarning,
   );
 

@@ -12,7 +12,13 @@ export function usePersistedState<T>(
     }
     try {
       const saved = window.localStorage.getItem(storageKey);
-      const parsed = saved ? (JSON.parse(saved) as T) : initialValue;
+      if (!saved) {
+        return normalize ? normalize(initialValue) : initialValue;
+      }
+      const parsed = JSON.parse(saved) as T;
+      if (Array.isArray(initialValue) && (!Array.isArray(parsed) || parsed.length === 0)) {
+        return normalize ? normalize(initialValue) : initialValue;
+      }
       return normalize ? normalize(parsed) : parsed;
     } catch {
       return normalize ? normalize(initialValue) : initialValue;
