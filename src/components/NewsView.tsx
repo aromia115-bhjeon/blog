@@ -4,6 +4,7 @@ import type { ContentItem } from '../types/blog';
 import {
   filterContentItems,
   isRecentItem,
+  resolveAssetUrl,
   sortContentNewestFirst,
 } from '../utils/contentHelpers';
 import { ContainerHeader } from './ContainerHeader';
@@ -21,7 +22,7 @@ interface NewsViewProps {
 
 function getItemImageUrl(item: ContentItem): string | undefined {
   const extra = item as unknown as { imageUrl?: string };
-  return item.mediaUrl || extra.imageUrl || undefined;
+  return resolveAssetUrl(item.mediaUrl || extra.imageUrl);
 }
 
 export function NewsView({ items, onAddNew, onEditItem }: NewsViewProps) {

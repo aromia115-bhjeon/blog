@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ContentItem } from '../types/blog';
-import { isRecentItem } from '../utils/contentHelpers';
+import { isRecentItem, resolveAssetUrl } from '../utils/contentHelpers';
 import { MarkdownContent } from './MarkdownContent';
 import './Modal.css';
 
@@ -16,6 +16,7 @@ export function ContentDetailModal({ item, onClose, onEdit }: ContentDetailModal
   if (!item) return null;
 
   const isRecent = isRecentItem(item.createdAt);
+  const resolvedMediaUrl = resolveAssetUrl(item.imageUrl || item.mediaUrl);
 
   const handleCopyPrompt = async () => {
     if (!item.prompt) return;
@@ -48,7 +49,7 @@ export function ContentDetailModal({ item, onClose, onEdit }: ContentDetailModal
           </button>
         </div>
 
-        {item.mediaUrl && (
+        {resolvedMediaUrl && (
           <div
             style={{
               borderRadius: 'var(--radius-sm)',
@@ -62,7 +63,7 @@ export function ContentDetailModal({ item, onClose, onEdit }: ContentDetailModal
             }}
           >
             <img
-              src={item.mediaUrl}
+              src={resolvedMediaUrl}
               alt={item.title}
               style={{
                 maxWidth: '100%',

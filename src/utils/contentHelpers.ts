@@ -153,8 +153,11 @@ export function hydrateContentItems(
   seedItems: ContentItem[],
 ): ContentItem[] {
   const normalized = normalizeContentItems(storedItems);
-  const existingCategories = new Set(normalized.map((item) => item.category));
-  const missingSeeds = seedItems.filter((seed) => !existingCategories.has(seed.category));
+  const existingIds = new Set(normalized.map((item) => item.id));
+  const existingSteps = new Set(normalized.map((item) => item.step));
+  const missingSeeds = seedItems.filter(
+    (seed) => !existingIds.has(seed.id) && !existingSteps.has(seed.step),
+  );
   if (missingSeeds.length === 0) {
     return normalized;
   }
