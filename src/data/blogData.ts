@@ -188,7 +188,7 @@ export const INITIAL_CONTENT_ITEMS: ContentItem[] = [
     description:
       '생성형 AI를 실무에 도입할 때 가장 큰 병목은 매번 다른 결과물이 나온다는 점입니다.\n\n이 글에서는 역할(Role), 제약 조건(Constraints), 출력 스키마(Output Schema)를 명확히 분리하여 팀과 개인이 반복 재사용할 수 있는 프롬프트 템플릿 설계 패턴을 정리했습니다.',
     tags: ['프롬프트', '에이전트', '실무'],
-    externalUrl: 'https://github.com/aromia-bhjeon/blog-01',
+    externalUrl: 'https://github.com/aromia115-bhjeon/blog',
   },
   {
     id: 'news-2026-02',
@@ -351,7 +351,7 @@ export const INITIAL_CONTENT_ITEMS: ContentItem[] = [
       '기존 App & Tool에서 이관된 대표 App Lab 프로젝트입니다.\n\n상단 라이브 스테이지에서 흑(사용자)과 백(AI)이 번갈아 착수하며 9x9 바둑판의 기본 수읽기와 활로 개념을 직관적으로 체험할 수 있습니다.',
     tags: ['AI 바둑', '9x9 Go', '인터랙티브'],
     demoType: 'ai-go',
-    externalUrl: 'https://github.com/aromia-bhjeon/blog-01',
+    externalUrl: 'https://github.com/aromia115-bhjeon/blog',
   },
   {
     id: 'play-2026-02',
@@ -365,7 +365,7 @@ export const INITIAL_CONTENT_ITEMS: ContentItem[] = [
       '강의 현장에서 바로 활용할 수 있도록 변수, 반복문, 함수와 AI API 호출 예제를 카드형 실습 미션으로 구성한 교육용 웹 앱입니다.',
     tags: ['Python', '강의', '교육용앱'],
     demoType: 'python-edu',
-    externalUrl: 'https://github.com/aromia-bhjeon/blog-01',
+    externalUrl: 'https://github.com/aromia115-bhjeon/blog',
   },
 ];
 
@@ -513,8 +513,8 @@ export const PUBLIC_LINKS: ExternalLink[] = [
   {
     id: 'github',
     label: 'GitHub',
-    handle: 'aromia-bhjeon/blog-01',
-    url: 'https://github.com/aromia-bhjeon/blog-01',
+    handle: 'aromia-bhjeon/blog',
+    url: 'https://github.com/aromia115-bhjeon/blog',
     description: '소스 코드 및 실험 저장소',
   },
   {

@@ -85,7 +85,7 @@ npm run preview
 ## 5. GitHub Pages 배포 계획
 
 1. **Vite `base` 경로 설정**:
-   - 저장소(`https://github.com/aromia-bhjeon/blog-01`) 경로에 맞춰 `vite.config.ts`에 `base: '/blog-01/'` 설정 (커스텀 도메인 사용 시 `'/'`).
+   - 저장소(`https://github.com/aromia115-bhjeon/blog`) 경로에 맞춰 `vite.config.ts`에 `base: '/blog/'` 설정 (커스텀 도메인 사용 시 `'/'`).
 2. **GitHub Actions 자동 배포**:
    - `.github/workflows/deploy.yml`을 구성하여 `main` 브랜치 푸시 시 `npm ci` → `npm run build` → `actions/deploy-pages`로 `dist/` 정적 파일을 자동 배포.
 3. **정적 에셋 경로 검증**:
@@ -96,5 +96,5 @@ npm run preview
 
 ## 6. 공개 채널
 
-- **GitHub**: [https://github.com/aromia-bhjeon/blog-01](https://github.com/aromia-bhjeon/blog-01)
+- **GitHub**: [https://github.com/aromia115-bhjeon/blog](https://github.com/aromia115-bhjeon/blog)
 - **YouTube**: [@VaraStory](https://youtube.com/@VaraStory)

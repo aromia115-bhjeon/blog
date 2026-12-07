@@ -8,8 +8,8 @@ const OFFICIAL_CHANNELS = [
   {
     id: 'github',
     label: 'GitHub',
-    handle: 'aromia-bhjeon/blog-01',
-    url: 'https://github.com/aromia-bhjeon/blog-01',
+    handle: 'aromia-bhjeon/blog',
+    url: 'https://github.com/aromia115-bhjeon/blog',
     desc: '오픈 소스 코드 및 실험 저장소',
   },
   {
