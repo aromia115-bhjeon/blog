@@ -12,14 +12,16 @@ interface ProfileViewProps {
   onEditPortfolio?: (step: WorkflowStep) => void;
 }
 
+const INLINE_AVATAR_FALLBACK =
+  'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="%231e293b"/><text x="60" y="68" text-anchor="middle" font-family="sans-serif" font-size="36" font-weight="700" fill="%2394a3b8">BH</text></svg>';
+
 export function ProfileView({
   theme,
   portfolioSteps,
   onAddPortfolio,
   onEditPortfolio,
 }: ProfileViewProps) {
-  const jowonSrc = `${import.meta.env.BASE_URL}assets/jowon.jpg`;
-  const fallbackSrc = `${import.meta.env.BASE_URL}assets/bhjeon.jpg`;
+  const avatarSrc = `${import.meta.env.BASE_URL}${OPERATOR_PROFILE.imagePath}`;
 
   return (
     <section id="profile" className="menu-container-section">
@@ -30,14 +32,14 @@ export function ProfileView({
           <aside className="profile-sidebar-card" aria-label="운영자 프로필 카드">
             <div className="about-avatar-wrap" style={{ width: '100%', height: 'auto', aspectRatio: '1 / 1' }}>
               <img
-                src={jowonSrc}
+                src={avatarSrc}
                 alt={OPERATOR_PROFILE.imageAlt}
                 className="about-avatar"
                 onError={(e) => {
                   const img = e.currentTarget;
                   if (img.dataset.fallbackApplied) return;
                   img.dataset.fallbackApplied = 'true';
-                  img.src = fallbackSrc;
+                  img.src = INLINE_AVATAR_FALLBACK;
                 }}
               />
             </div>

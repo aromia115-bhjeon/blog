@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import type { ContentCategory, ContentItem } from '../types/blog';
+import { getAudioRecord } from '../utils/audioStorage';
 import {
   getNextCategoryStep,
   normalizeContentItems,
@@ -273,6 +274,96 @@ export async function uploadMediaToStorage(
   }
 }
 
+function isRemoteOrStaticPath(url?: string | null): boolean {
+  const trimmed = (url ?? '').trim();
+  if (!trimmed) return false;
+  return (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('assets/') ||
+    trimmed.startsWith('/assets/') ||
+    trimmed.startsWith('/blog/assets/')
+  );
+}
+
+export async function prepareItemMediaForSupabase(item: ContentItem): Promise<{
+  item: ContentItem;
+  warnings: string[];
+}> {
+  const warnings: string[] = [];
+  let nextImageUrl = item.imageUrl;
+  let nextMediaUrl = item.mediaUrl;
+  let nextAudioUrl = item.audioUrl;
+
+  const imageCandidate = item.imageUrl || item.mediaUrl;
+  if (imageCandidate && !isRemoteOrStaticPath(imageCandidate)) {
+    if (imageCandidate.startsWith('data:')) {
+      const uploaded = await uploadMediaToStorage(imageCandidate, 'images', item.step || item.id);
+      if (uploaded.url) {
+        nextImageUrl = uploaded.url;
+        nextMediaUrl = uploaded.url;
+      } else if (uploaded.error) {
+        warnings.push(uploaded.error);
+      }
+    }
+  }
+
+  const audioCandidate = item.audioUrl;
+  if (audioCandidate && !isRemoteOrStaticPath(audioCandidate)) {
+    if (audioCandidate.startsWith('data:')) {
+      const uploaded = await uploadMediaToStorage(
+        audioCandidate,
+        'audio',
+        item.audioFileName || item.step || item.id,
+      );
+      if (uploaded.url) {
+        nextAudioUrl = uploaded.url;
+      } else if (uploaded.error) {
+        warnings.push(uploaded.error);
+      }
+    } else {
+      const record = await getAudioRecord(audioCandidate);
+      if (record?.dataUrl) {
+        const uploaded = await uploadMediaToStorage(
+          record.dataUrl,
+          'audio',
+          record.fileName || item.audioFileName || item.step || item.id,
+        );
+        if (uploaded.url) {
+          nextAudioUrl = uploaded.url;
+        } else if (uploaded.error) {
+          warnings.push(uploaded.error);
+        }
+      }
+    }
+  } else if (!audioCandidate && item.hasUploadedAudio) {
+    const record = await getAudioRecord(item.id);
+    if (record?.dataUrl) {
+      const uploaded = await uploadMediaToStorage(
+        record.dataUrl,
+        'audio',
+        record.fileName || item.audioFileName || item.step || item.id,
+      );
+      if (uploaded.url) {
+        nextAudioUrl = uploaded.url;
+      } else if (uploaded.error) {
+        warnings.push(uploaded.error);
+      }
+    }
+  }
+
+  return {
+    item: {
+      ...item,
+      imageUrl: nextImageUrl,
+      mediaUrl: nextMediaUrl,
+      audioUrl: nextAudioUrl,
+      hasUploadedAudio: Boolean(item.hasUploadedAudio || nextAudioUrl),
+    },
+    warnings,
+  };
+}
+
 export async function migrateLocalItemsToSupabase(localItems: ContentItem[]): Promise<{
   migratedCount: number;
   error?: string;
@@ -283,22 +374,13 @@ export async function migrateLocalItemsToSupabase(localItems: ContentItem[]): Pr
 
   try {
     const prepared: ContentItem[] = [];
+    const allWarnings: string[] = [];
     for (const item of localItems) {
-      let nextImageUrl = item.imageUrl;
-      let nextMediaUrl = item.mediaUrl;
-      const candidate = item.imageUrl || item.mediaUrl;
-      if (candidate && candidate.startsWith('data:')) {
-        const uploaded = await uploadMediaToStorage(candidate, 'images', item.step || item.id);
-        if (uploaded.url) {
-          nextImageUrl = uploaded.url;
-          nextMediaUrl = uploaded.url;
-        }
+      const result = await prepareItemMediaForSupabase(item);
+      prepared.push(result.item);
+      if (result.warnings.length > 0) {
+        allWarnings.push(...result.warnings);
       }
-      prepared.push({
-        ...item,
-        imageUrl: nextImageUrl,
-        mediaUrl: nextMediaUrl,
-      });
     }
 
     const rows = prepared.map(mapContentItemToRow);
@@ -309,7 +391,10 @@ export async function migrateLocalItemsToSupabase(localItems: ContentItem[]): Pr
     if (error) {
       return { migratedCount: 0, error: `마이그레이션 실패: ${error.message}` };
     }
-    return { migratedCount: rows.length };
+    return {
+      migratedCount: rows.length,
+      error: allWarnings.length > 0 ? allWarnings[0] : undefined,
+    };
   } catch (err) {
     return {
       migratedCount: 0,

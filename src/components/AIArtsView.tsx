@@ -82,7 +82,7 @@ export function AIArtsView({ items, onAddNew, onEditItem }: AIArtsViewProps) {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}>
                           <span>
                             {isBroken
-                              ? '이미지를 불러올 수 없습니다'
+                              ? '이미지를 불러올 수 없습니다. 운영자 로그인 후 수정에서 이미지를 다시 등록해 주세요.'
                               : '등록된 이미지가 없습니다'}
                           </span>
                           {onEditItem && (

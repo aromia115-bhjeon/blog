@@ -22,7 +22,7 @@ import {
   deleteBlogItem,
   fetchBlogItems,
   migrateLocalItemsToSupabase,
-  uploadMediaToStorage,
+  prepareItemMediaForSupabase,
   upsertBlogItem,
 } from './services/blogService';
 import type { ActiveMenu, ContentCategory, ContentItem, WorkflowStep } from './types/blog';
@@ -185,22 +185,10 @@ export function App() {
     }
 
     if (isSupabaseConfigured && supabaseUser) {
-      const candidateImg = finalItem.imageUrl || finalItem.mediaUrl;
-      if (candidateImg && candidateImg.startsWith('data:')) {
-        const uploaded = await uploadMediaToStorage(
-          candidateImg,
-          'images',
-          finalItem.step || finalItem.id,
-        );
-        if (uploaded.url) {
-          finalItem = {
-            ...finalItem,
-            imageUrl: uploaded.url,
-            mediaUrl: uploaded.url,
-          };
-        } else if (uploaded.error) {
-          setStorageWarning(uploaded.error);
-        }
+      const prepared = await prepareItemMediaForSupabase(finalItem);
+      finalItem = prepared.item;
+      if (prepared.warnings.length > 0) {
+        setStorageWarning(prepared.warnings[0]);
       }
 
       const saved = await upsertBlogItem(finalItem);

@@ -39,18 +39,28 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
     }
 
     if (item.hasUploadedAudio || item.audioUrl) {
-      if (item.audioUrl) {
-        setActiveAudioSrc(item.audioUrl);
+      const rawAudio = (item.audioUrl ?? '').trim();
+      const isDirectPlayable =
+        rawAudio.startsWith('http://') ||
+        rawAudio.startsWith('https://') ||
+        rawAudio.startsWith('data:');
+
+      if (isDirectPlayable) {
+        setActiveAudioSrc(rawAudio);
         setPlayingId(item.id);
         return;
       }
-      const record = await getAudioRecord(item.id);
+
+      const record = await getAudioRecord(rawAudio || item.id);
       if (record?.dataUrl) {
         setActiveAudioSrc(record.dataUrl);
         setPlayingId(item.id);
         return;
       }
-      setAudioError('저장된 음악 파일을 불러올 수 없습니다.');
+
+      setAudioError(
+        '로컬 브라우저에만 저장된 음악 파일이거나 연결된 오디오 경로를 현재 기기에서 찾을 수 없습니다. 운영자 로그인 후 "수정"에서 음악 파일을 다시 업로드해 주세요.',
+      );
       return;
     }
 
@@ -161,6 +171,13 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
                         onEnded={() => {
                           setPlayingId(null);
                           setActiveAudioSrc(null);
+                        }}
+                        onError={() => {
+                          setPlayingId(null);
+                          setActiveAudioSrc(null);
+                          setAudioError(
+                            '오디오 파일을 재생할 수 없습니다. 외부 링크를 확인하거나 "수정"에서 음악 파일을 다시 업로드해 주세요.',
+                          );
                         }}
                       />
                     )}

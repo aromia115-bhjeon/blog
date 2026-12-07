@@ -83,7 +83,11 @@ function CinemaCardPreview({
   return (
     <div className="cinema-thumb-placeholder">
       <span>16:9 Cinema</span>
-      <small>{title}</small>
+      <small>
+        {failed
+          ? '미디어를 불러올 수 없습니다 · 수정에서 링크를 확인해 주세요'
+          : title}
+      </small>
     </div>
   );
 }
