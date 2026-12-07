@@ -7,7 +7,7 @@ export type ContentCategory =
   | 'Music'
   | 'App Lab';
 
-export type ActiveMenu = ContentCategory | 'Profile' | 'Contact';
+export type ActiveMenu = ContentCategory | 'Profile' | 'Contact' | 'Admin';
 
 export interface NavItem {
   id: string;

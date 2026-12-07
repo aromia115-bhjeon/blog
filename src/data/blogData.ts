@@ -82,6 +82,12 @@ export const MENU_METADATA: Record<
     description:
       '이메일 원클릭 복사, 공식 채널 연결 및 프로젝트 협업 문의를 위한 컨택트 허브입니다.',
   },
+  Admin: {
+    eyebrow: 'Admin Studio · Owner Only',
+    title: '관리 모드',
+    description:
+      '인증된 운영자만 새 카드를 입력하고 기존 카드를 수정·삭제·동기화할 수 있는 전용 관리 페이지입니다.',
+  },
 };
 
 export const NEWS_HIGHLIGHTS: Array<{ title: string; description: string }> = [

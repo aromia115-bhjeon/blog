@@ -8,6 +8,9 @@ interface HeaderProps {
   onToggleTheme: () => void;
   activeMenu: ActiveMenu;
   onSelectMenu: (menu: ActiveMenu) => void;
+  isAuthenticated?: boolean;
+  onOpenAdminLogin?: () => void;
+  onLogoutAdmin?: () => void;
 }
 
 export function Header({
@@ -15,6 +18,9 @@ export function Header({
   onToggleTheme,
   activeMenu,
   onSelectMenu,
+  isAuthenticated = false,
+  onOpenAdminLogin,
+  onLogoutAdmin,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -75,6 +81,38 @@ export function Header({
         </nav>
 
         <div className="header-actions">
+          {isAuthenticated ? (
+            <>
+              <button
+                type="button"
+                className={`icon-btn ${activeMenu === 'Admin' ? 'is-active' : ''}`}
+                onClick={() => handleMenuClick('Admin')}
+                aria-current={activeMenu === 'Admin' ? 'page' : undefined}
+                style={
+                  activeMenu === 'Admin'
+                    ? {
+                        borderColor: 'var(--accent-primary)',
+                        color: 'var(--accent-primary)',
+                      }
+                    : undefined
+                }
+              >
+                <span>관리 모드</span>
+              </button>
+              {onLogoutAdmin && (
+                <button type="button" className="icon-btn" onClick={onLogoutAdmin}>
+                  <span>로그아웃</span>
+                </button>
+              )}
+            </>
+          ) : (
+            onOpenAdminLogin && (
+              <button type="button" className="icon-btn" onClick={onOpenAdminLogin}>
+                <span>관리자</span>
+              </button>
+            )
+          )}
+
           <button
             type="button"
             className="icon-btn"
@@ -117,6 +155,37 @@ export function Header({
                 </a>
               </li>
             ))}
+            {isAuthenticated ? (
+              <li>
+                <a
+                  href="#admin-mode"
+                  className="mobile-nav-link"
+                  aria-current={activeMenu === 'Admin' ? 'page' : undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleMenuClick('Admin');
+                  }}
+                >
+                  관리 모드 (카드 추가)
+                </a>
+              </li>
+            ) : (
+              onOpenAdminLogin && (
+                <li>
+                  <button
+                    type="button"
+                    className="mobile-nav-link"
+                    style={{ width: '100%', textAlign: 'left', background: 'none', border: 'none' }}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onOpenAdminLogin();
+                    }}
+                  >
+                    관리자 로그인
+                  </button>
+                </li>
+              )
+            )}
           </ul>
         </nav>
       )}

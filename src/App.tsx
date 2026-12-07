@@ -1,5 +1,6 @@
 import type { User } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
+import { AdminView } from './components/AdminView';
 import { AIArtsView } from './components/AIArtsView';
 import { AIPlayView } from './components/AIPlayView';
 import { AuthModal } from './components/AuthModal';
@@ -16,7 +17,7 @@ import { ProfileView } from './components/ProfileView';
 import { INITIAL_CONTENT_ITEMS, WORKFLOW_STEPS } from './data/blogData';
 import { usePersistedState } from './hooks/usePersistedState';
 import { useTheme } from './hooks/useTheme';
-import { isLocalDevHost, isSupabaseConfigured, supabase } from './lib/supabase';
+import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
   deleteBlogItem,
   fetchBlogItems,
@@ -64,10 +65,9 @@ export function App() {
   const [activeLegacyTarget, setActiveLegacyTarget] = useState<EditorTarget | null>(null);
   const [isMigrating, setIsMigrating] = useState(false);
 
-  const isLocalhost = isLocalDevHost();
-  const canWrite = isLocalhost || Boolean(supabaseUser) || localAuthenticated;
+  // Only the authenticated owner can enter Admin mode or create/edit/delete cards.
+  const canWrite = Boolean(supabaseUser) || localAuthenticated;
 
-  // 1. Sync Supabase Auth session state
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     let mounted = true;
@@ -90,7 +90,6 @@ export function App() {
     };
   }, []);
 
-  // 2. Load public blog_items from Supabase on mount (if configured)
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let mounted = true;
@@ -144,6 +143,8 @@ export function App() {
       setActiveContentTarget(pendingAction.target);
     } else if (pendingAction?.kind === 'legacy') {
       setActiveLegacyTarget(pendingAction.target);
+    } else {
+      setActiveMenu('Admin');
     }
     setPendingAction(null);
   };
@@ -154,6 +155,9 @@ export function App() {
       await supabase.auth.signOut();
     }
     setSupabaseUser(null);
+    if (activeMenu === 'Admin') {
+      setActiveMenu('Notes');
+    }
   };
 
   const handleMigrateToSupabase = async () => {
@@ -170,6 +174,60 @@ export function App() {
     } else {
       setStorageWarning(`로컬 항목 ${result.migratedCount}건을 Supabase에 동기화했습니다.`);
     }
+  };
+
+  const saveContentItem = async (item: ContentItem, isNew: boolean) => {
+    let finalItem = item;
+    if (isNew) {
+      const assignedStep = getNextCategoryStep(contentItems, item.category);
+      const year = parseStepYearAndSeq(assignedStep, item.year).year;
+      finalItem = { ...item, step: assignedStep, year };
+    }
+
+    if (isSupabaseConfigured && supabaseUser) {
+      const candidateImg = finalItem.imageUrl || finalItem.mediaUrl;
+      if (candidateImg && candidateImg.startsWith('data:')) {
+        const uploaded = await uploadMediaToStorage(
+          candidateImg,
+          'images',
+          finalItem.step || finalItem.id,
+        );
+        if (uploaded.url) {
+          finalItem = {
+            ...finalItem,
+            imageUrl: uploaded.url,
+            mediaUrl: uploaded.url,
+          };
+        } else if (uploaded.error) {
+          setStorageWarning(uploaded.error);
+        }
+      }
+
+      const saved = await upsertBlogItem(finalItem);
+      if (!saved.ok && saved.error) {
+        setStorageWarning(saved.error);
+      }
+    }
+
+    setContentItems((prev) => {
+      if (isNew) {
+        return normalizeContentItems([...prev, finalItem]);
+      }
+      return normalizeContentItems(
+        prev.map((existing) => (existing.id === finalItem.id ? finalItem : existing)),
+      );
+    });
+  };
+
+  const removeContentItem = async (id: string) => {
+    void deleteAudioRecord(id);
+    if (isSupabaseConfigured && supabaseUser) {
+      const deleted = await deleteBlogItem(id);
+      if (!deleted.ok && deleted.error) {
+        setStorageWarning(deleted.error);
+      }
+    }
+    setContentItems((prev) => normalizeContentItems(prev.filter((item) => item.id !== id)));
   };
 
   const itemsFor = (cat: ContentCategory) =>
@@ -230,6 +288,27 @@ export function App() {
         );
       case 'Contact':
         return <ContactView />;
+      case 'Admin':
+        return (
+          <AdminView
+            isAuthenticated={canWrite}
+            adminEmail={supabaseUser?.email ?? (localAuthenticated ? 'aromia115@gmail.com' : null)}
+            items={contentItems}
+            nextStepForCategory={(cat) => getNextCategoryStep(contentItems, cat)}
+            onOpenLogin={() => setAuthModalOpen(true)}
+            onCreateItem={(item) => saveContentItem(item, true)}
+            onEditItem={(item) => requestContentAction({ mode: 'edit', item })}
+            onDeleteItem={(id) => removeContentItem(id)}
+            onNavigateCategory={(cat) => {
+              setActiveMenu(cat);
+              const mainEl = document.getElementById('main-content');
+              if (mainEl) mainEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            isSupabaseConnected={isSupabaseConfigured}
+            isMigrating={isMigrating}
+            onMigrateToSupabase={() => void handleMigrateToSupabase()}
+          />
+        );
     }
   };
 
@@ -244,6 +323,9 @@ export function App() {
         onToggleTheme={toggleTheme}
         activeMenu={activeMenu}
         onSelectMenu={setActiveMenu}
+        isAuthenticated={canWrite}
+        onOpenAdminLogin={() => setAuthModalOpen(true)}
+        onLogoutAdmin={() => void handleLogoutAdmin()}
       />
 
       <Hero
@@ -290,7 +372,7 @@ export function App() {
       <Footer
         canWrite={canWrite}
         isSupabaseConnected={isSupabaseConfigured}
-        adminEmail={supabaseUser?.email ?? null}
+        adminEmail={supabaseUser?.email ?? (localAuthenticated ? 'aromia115@gmail.com' : null)}
         isMigrating={isMigrating}
         onOpenAdminLogin={() => setAuthModalOpen(true)}
         onLogoutAdmin={() => void handleLogoutAdmin()}
@@ -310,58 +392,8 @@ export function App() {
         target={activeContentTarget}
         nextStepForCategory={(cat) => getNextCategoryStep(contentItems, cat)}
         onClose={() => setActiveContentTarget(null)}
-        onSave={async (item, isNew) => {
-          let finalItem = item;
-          if (isNew) {
-            const assignedStep = getNextCategoryStep(contentItems, item.category);
-            const year = parseStepYearAndSeq(assignedStep, item.year).year;
-            finalItem = { ...item, step: assignedStep, year };
-          }
-
-          if (isSupabaseConfigured && supabaseUser) {
-            const candidateImg = finalItem.imageUrl || finalItem.mediaUrl;
-            if (candidateImg && candidateImg.startsWith('data:')) {
-              const uploaded = await uploadMediaToStorage(
-                candidateImg,
-                'images',
-                finalItem.step || finalItem.id,
-              );
-              if (uploaded.url) {
-                finalItem = {
-                  ...finalItem,
-                  imageUrl: uploaded.url,
-                  mediaUrl: uploaded.url,
-                };
-              } else if (uploaded.error) {
-                setStorageWarning(uploaded.error);
-              }
-            }
-
-            const saved = await upsertBlogItem(finalItem);
-            if (!saved.ok && saved.error) {
-              setStorageWarning(saved.error);
-            }
-          }
-
-          setContentItems((prev) => {
-            if (isNew) {
-              return normalizeContentItems([...prev, finalItem]);
-            }
-            return normalizeContentItems(
-              prev.map((existing) => (existing.id === finalItem.id ? finalItem : existing)),
-            );
-          });
-        }}
-        onDelete={async (id) => {
-          void deleteAudioRecord(id);
-          if (isSupabaseConfigured && supabaseUser) {
-            const deleted = await deleteBlogItem(id);
-            if (!deleted.ok && deleted.error) {
-              setStorageWarning(deleted.error);
-            }
-          }
-          setContentItems((prev) => normalizeContentItems(prev.filter((item) => item.id !== id)));
-        }}
+        onSave={saveContentItem}
+        onDelete={removeContentItem}
       />
 
       <CardEditorModal
