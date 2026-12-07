@@ -7,7 +7,7 @@ import './Modal.css';
 interface AIArtDetailModalProps {
   item: ContentItem | null;
   onClose: () => void;
-  onEdit: (item: ContentItem) => void;
+  onEdit?: (item: ContentItem) => void;
 }
 
 export function AIArtDetailModal({ item, onClose, onEdit }: AIArtDetailModalProps) {
@@ -94,16 +94,18 @@ export function AIArtDetailModal({ item, onClose, onEdit }: AIArtDetailModalProp
             by {item.artist || 'Aromia'}
           </span>
           <div className="modal-actions-right">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => {
-                onClose();
-                onEdit(item);
-              }}
-            >
-              수정
-            </button>
+            {onEdit && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  onClose();
+                  onEdit(item);
+                }}
+              >
+                수정
+              </button>
+            )}
             <button type="button" className="btn-primary" onClick={onClose}>
               닫기
             </button>

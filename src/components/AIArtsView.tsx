@@ -15,8 +15,8 @@ import './ContentContainers.css';
 
 interface AIArtsViewProps {
   items: ContentItem[];
-  onAddNew: () => void;
-  onEditItem: (item: ContentItem) => void;
+  onAddNew?: () => void;
+  onEditItem?: (item: ContentItem) => void;
 }
 
 export function AIArtsView({ items, onAddNew, onEditItem }: AIArtsViewProps) {
@@ -85,16 +85,18 @@ export function AIArtsView({ items, onAddNew, onEditItem }: AIArtsViewProps) {
                               ? '이미지를 불러올 수 없습니다'
                               : '등록된 이미지가 없습니다'}
                           </span>
-                          <button
-                            type="button"
-                            className="card-edit-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onEditItem(item);
-                            }}
-                          >
-                            {isBroken ? '이미지 다시 등록' : '이미지 등록'}
-                          </button>
+                          {onEditItem && (
+                            <button
+                              type="button"
+                              className="card-edit-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEditItem(item);
+                              }}
+                            >
+                              {isBroken ? '이미지 다시 등록' : '이미지 등록'}
+                            </button>
+                          )}
                         </div>
                       </div>
                     )}
@@ -108,16 +110,18 @@ export function AIArtsView({ items, onAddNew, onEditItem }: AIArtsViewProps) {
                           <span className="workflow-new-badge">최신</span>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        className="art-overlay-edit-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEditItem(item);
-                        }}
-                      >
-                        수정
-                      </button>
+                      {onEditItem && (
+                        <button
+                          type="button"
+                          className="art-overlay-edit-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditItem(item);
+                          }}
+                        >
+                          수정
+                        </button>
+                      )}
                     </div>
                     <h2 className="art-overlay-title">{item.title}</h2>
                     <span className="art-overlay-artist">by {item.artist || 'Aromia'}</span>

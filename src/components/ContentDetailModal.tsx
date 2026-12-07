@@ -7,7 +7,7 @@ import './Modal.css';
 interface ContentDetailModalProps {
   item: ContentItem | null;
   onClose: () => void;
-  onEdit: (item: ContentItem) => void;
+  onEdit?: (item: ContentItem) => void;
 }
 
 export function ContentDetailModal({ item, onClose, onEdit }: ContentDetailModalProps) {
@@ -135,16 +135,18 @@ export function ContentDetailModal({ item, onClose, onEdit }: ContentDetailModal
             </a>
           )}
           <div className="modal-actions-right">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => {
-                onClose();
-                onEdit(item);
-              }}
-            >
-              수정
-            </button>
+            {onEdit && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  onClose();
+                  onEdit(item);
+                }}
+              >
+                수정
+              </button>
+            )}
             <button type="button" className="btn-primary" onClick={onClose}>
               닫기
             </button>

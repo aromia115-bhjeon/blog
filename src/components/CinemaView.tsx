@@ -20,8 +20,8 @@ import './ContentContainers.css';
 
 interface CinemaViewProps {
   items: ContentItem[];
-  onAddNew: () => void;
-  onEditItem: (item: ContentItem) => void;
+  onAddNew?: () => void;
+  onEditItem?: (item: ContentItem) => void;
 }
 
 function CinemaCardPreview({
@@ -179,13 +179,15 @@ export function CinemaView({ items, onAddNew, onEditItem }: CinemaViewProps) {
                       원본 보기 ↗
                     </a>
                   )}
-                  <button
-                    type="button"
-                    className="card-edit-btn"
-                    onClick={() => onEditItem(activeItem)}
-                  >
-                    수정
-                  </button>
+                  {onEditItem && (
+                    <button
+                      type="button"
+                      className="card-edit-btn"
+                      onClick={() => onEditItem(activeItem)}
+                    >
+                      수정
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="card-edit-btn"
@@ -259,16 +261,18 @@ export function CinemaView({ items, onAddNew, onEditItem }: CinemaViewProps) {
                         <span className="cinema-watch-hint">
                           {isSelected ? '선택됨' : '영상 보기 →'}
                         </span>
-                        <button
-                          type="button"
-                          className="card-edit-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onEditItem(item);
-                          }}
-                        >
-                          수정
-                        </button>
+                        {onEditItem && (
+                          <button
+                            type="button"
+                            className="card-edit-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditItem(item);
+                            }}
+                          >
+                            수정
+                          </button>
+                        )}
                       </div>
                     </div>
 

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import type { User } from '@supabase/supabase-js';
+import { useEffect, useState } from 'react';
 import { AIArtsView } from './components/AIArtsView';
 import { AIPlayView } from './components/AIPlayView';
 import { AuthModal } from './components/AuthModal';
@@ -15,6 +16,14 @@ import { ProfileView } from './components/ProfileView';
 import { INITIAL_CONTENT_ITEMS, WORKFLOW_STEPS } from './data/blogData';
 import { usePersistedState } from './hooks/usePersistedState';
 import { useTheme } from './hooks/useTheme';
+import { isLocalDevHost, isSupabaseConfigured, supabase } from './lib/supabase';
+import {
+  deleteBlogItem,
+  fetchBlogItems,
+  migrateLocalItemsToSupabase,
+  uploadMediaToStorage,
+  upsertBlogItem,
+} from './services/blogService';
 import type { ActiveMenu, ContentCategory, ContentItem, WorkflowStep } from './types/blog';
 import { deleteAudioRecord } from './utils/audioStorage';
 import {
@@ -47,14 +56,69 @@ export function App() {
     normalizePortfolioSteps,
   );
 
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [supabaseUser, setSupabaseUser] = useState<User | null>(null);
+  const [localAuthenticated, setLocalAuthenticated] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAuthAction | null>(null);
   const [activeContentTarget, setActiveContentTarget] = useState<ContentEditorTarget | null>(null);
   const [activeLegacyTarget, setActiveLegacyTarget] = useState<EditorTarget | null>(null);
+  const [isMigrating, setIsMigrating] = useState(false);
+
+  const isLocalhost = isLocalDevHost();
+  const canWrite = isLocalhost || Boolean(supabaseUser) || localAuthenticated;
+
+  // 1. Sync Supabase Auth session state
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    let mounted = true;
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (mounted) {
+        setSupabaseUser(data.session?.user ?? null);
+      }
+    });
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (mounted) {
+        setSupabaseUser(session?.user ?? null);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
+
+  // 2. Load public blog_items from Supabase on mount (if configured)
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let mounted = true;
+
+    void fetchBlogItems().then((result) => {
+      if (!mounted) return;
+      if (result.error) {
+        setStorageWarning(result.error);
+        return;
+      }
+      if (result.source === 'supabase' && result.items.length > 0) {
+        setContentItems((prev) => {
+          const byId = new Map(prev.map((item) => [item.id, item]));
+          for (const remoteItem of result.items) {
+            byId.set(remoteItem.id, remoteItem);
+          }
+          return hydrateContentItems(Array.from(byId.values()), INITIAL_CONTENT_ITEMS);
+        });
+      }
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, [setContentItems]);
 
   const requestContentAction = (target: ContentEditorTarget) => {
-    if (isAuthenticated) {
+    if (canWrite) {
       setActiveContentTarget(target);
       return;
     }
@@ -63,7 +127,7 @@ export function App() {
   };
 
   const requestPortfolioAction = (target: EditorTarget) => {
-    if (isAuthenticated) {
+    if (canWrite) {
       setActiveLegacyTarget(target);
       return;
     }
@@ -72,7 +136,9 @@ export function App() {
   };
 
   const handleAuthSuccess = () => {
-    setIsAuthenticated(true);
+    if (!isSupabaseConfigured) {
+      setLocalAuthenticated(true);
+    }
     setAuthModalOpen(false);
     if (pendingAction?.kind === 'content') {
       setActiveContentTarget(pendingAction.target);
@@ -80,6 +146,30 @@ export function App() {
       setActiveLegacyTarget(pendingAction.target);
     }
     setPendingAction(null);
+  };
+
+  const handleLogoutAdmin = async () => {
+    setLocalAuthenticated(false);
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    setSupabaseUser(null);
+  };
+
+  const handleMigrateToSupabase = async () => {
+    if (!isSupabaseConfigured || !supabaseUser) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setIsMigrating(true);
+    setStorageWarning(null);
+    const result = await migrateLocalItemsToSupabase(contentItems);
+    setIsMigrating(false);
+    if (result.error) {
+      setStorageWarning(result.error);
+    } else {
+      setStorageWarning(`로컬 항목 ${result.migratedCount}건을 Supabase에 동기화했습니다.`);
+    }
   };
 
   const itemsFor = (cat: ContentCategory) =>
@@ -91,40 +181,40 @@ export function App() {
         return (
           <NewsView
             items={itemsFor('Notes')}
-            onAddNew={() => requestContentAction({ mode: 'add', category: 'Notes' })}
-            onEditItem={(item) => requestContentAction({ mode: 'edit', item })}
+            onAddNew={canWrite ? () => requestContentAction({ mode: 'add', category: 'Notes' }) : undefined}
+            onEditItem={canWrite ? (item) => requestContentAction({ mode: 'edit', item }) : undefined}
           />
         );
       case 'Artworks':
         return (
           <AIArtsView
             items={itemsFor('Artworks')}
-            onAddNew={() => requestContentAction({ mode: 'add', category: 'Artworks' })}
-            onEditItem={(item) => requestContentAction({ mode: 'edit', item })}
+            onAddNew={canWrite ? () => requestContentAction({ mode: 'add', category: 'Artworks' }) : undefined}
+            onEditItem={canWrite ? (item) => requestContentAction({ mode: 'edit', item }) : undefined}
           />
         );
       case 'Cinema':
         return (
           <CinemaView
             items={itemsFor('Cinema')}
-            onAddNew={() => requestContentAction({ mode: 'add', category: 'Cinema' })}
-            onEditItem={(item) => requestContentAction({ mode: 'edit', item })}
+            onAddNew={canWrite ? () => requestContentAction({ mode: 'add', category: 'Cinema' }) : undefined}
+            onEditItem={canWrite ? (item) => requestContentAction({ mode: 'edit', item }) : undefined}
           />
         );
       case 'Music':
         return (
           <MusicView
             items={itemsFor('Music')}
-            onAddNew={() => requestContentAction({ mode: 'add', category: 'Music' })}
-            onEditItem={(item) => requestContentAction({ mode: 'edit', item })}
+            onAddNew={canWrite ? () => requestContentAction({ mode: 'add', category: 'Music' }) : undefined}
+            onEditItem={canWrite ? (item) => requestContentAction({ mode: 'edit', item }) : undefined}
           />
         );
       case 'App Lab':
         return (
           <AIPlayView
             items={itemsFor('App Lab')}
-            onAddNew={() => requestContentAction({ mode: 'add', category: 'App Lab' })}
-            onEditItem={(item) => requestContentAction({ mode: 'edit', item })}
+            onAddNew={canWrite ? () => requestContentAction({ mode: 'add', category: 'App Lab' }) : undefined}
+            onEditItem={canWrite ? (item) => requestContentAction({ mode: 'edit', item }) : undefined}
           />
         );
       case 'Profile':
@@ -132,9 +222,9 @@ export function App() {
           <ProfileView
             theme={theme}
             portfolioSteps={portfolioSteps}
-            onAddPortfolio={() => requestPortfolioAction({ section: 'portfolio', mode: 'add' })}
-            onEditPortfolio={(item) =>
-              requestPortfolioAction({ section: 'portfolio', mode: 'edit', item })
+            onAddPortfolio={canWrite ? () => requestPortfolioAction({ section: 'portfolio', mode: 'add' }) : undefined}
+            onEditPortfolio={
+              canWrite ? (item) => requestPortfolioAction({ section: 'portfolio', mode: 'edit', item }) : undefined
             }
           />
         );
@@ -197,7 +287,15 @@ export function App() {
         {renderActiveContainer()}
       </main>
 
-      <Footer />
+      <Footer
+        canWrite={canWrite}
+        isSupabaseConnected={isSupabaseConfigured}
+        adminEmail={supabaseUser?.email ?? null}
+        isMigrating={isMigrating}
+        onOpenAdminLogin={() => setAuthModalOpen(true)}
+        onLogoutAdmin={() => void handleLogoutAdmin()}
+        onMigrateToSupabase={() => void handleMigrateToSupabase()}
+      />
 
       <AuthModal
         isOpen={authModalOpen}
@@ -212,20 +310,56 @@ export function App() {
         target={activeContentTarget}
         nextStepForCategory={(cat) => getNextCategoryStep(contentItems, cat)}
         onClose={() => setActiveContentTarget(null)}
-        onSave={(item, isNew) =>
+        onSave={async (item, isNew) => {
+          let finalItem = item;
+          if (isNew) {
+            const assignedStep = getNextCategoryStep(contentItems, item.category);
+            const year = parseStepYearAndSeq(assignedStep, item.year).year;
+            finalItem = { ...item, step: assignedStep, year };
+          }
+
+          if (isSupabaseConfigured && supabaseUser) {
+            const candidateImg = finalItem.imageUrl || finalItem.mediaUrl;
+            if (candidateImg && candidateImg.startsWith('data:')) {
+              const uploaded = await uploadMediaToStorage(
+                candidateImg,
+                'images',
+                finalItem.step || finalItem.id,
+              );
+              if (uploaded.url) {
+                finalItem = {
+                  ...finalItem,
+                  imageUrl: uploaded.url,
+                  mediaUrl: uploaded.url,
+                };
+              } else if (uploaded.error) {
+                setStorageWarning(uploaded.error);
+              }
+            }
+
+            const saved = await upsertBlogItem(finalItem);
+            if (!saved.ok && saved.error) {
+              setStorageWarning(saved.error);
+            }
+          }
+
           setContentItems((prev) => {
             if (isNew) {
-              const assignedStep = getNextCategoryStep(prev, item.category);
-              const year = parseStepYearAndSeq(assignedStep, item.year).year;
-              return normalizeContentItems([...prev, { ...item, step: assignedStep, year }]);
+              return normalizeContentItems([...prev, finalItem]);
             }
             return normalizeContentItems(
-              prev.map((existing) => (existing.id === item.id ? item : existing)),
+              prev.map((existing) => (existing.id === finalItem.id ? finalItem : existing)),
             );
-          })
-        }
-        onDelete={(id) => {
+          });
+        }}
+        onDelete={async (id) => {
           void deleteAudioRecord(id);
+          if (isSupabaseConfigured && supabaseUser) {
+            const deleted = await deleteBlogItem(id);
+            if (!deleted.ok && deleted.error) {
+              setStorageWarning(deleted.error);
+            }
+          }
           setContentItems((prev) => normalizeContentItems(prev.filter((item) => item.id !== id)));
         }}
       />

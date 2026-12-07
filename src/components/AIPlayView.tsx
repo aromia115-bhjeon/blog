@@ -15,8 +15,8 @@ import './ContentContainers.css';
 
 interface AIPlayViewProps {
   items: ContentItem[];
-  onAddNew: () => void;
-  onEditItem: (item: ContentItem) => void;
+  onAddNew?: () => void;
+  onEditItem?: (item: ContentItem) => void;
 }
 
 type Stone = null | 'B' | 'W';
@@ -174,13 +174,15 @@ export function AIPlayView({ items, onAddNew, onEditItem }: AIPlayViewProps) {
                     <span className="item-step-label">No: {item.step}</span>
                     {isRecentItem(item.createdAt) && <span className="workflow-new-badge">최신</span>}
                   </div>
-                  <button
-                    type="button"
-                    className="card-edit-btn"
-                    onClick={() => onEditItem(item)}
-                  >
-                    수정
-                  </button>
+                  {onEditItem && (
+                    <button
+                      type="button"
+                      className="card-edit-btn"
+                      onClick={() => onEditItem(item)}
+                    >
+                      수정
+                    </button>
+                  )}
                 </div>
                 <h3 style={{ margin: 0, fontSize: '1.12rem' }}>{item.title}</h3>
                 <MarkdownContent text={item.description} />

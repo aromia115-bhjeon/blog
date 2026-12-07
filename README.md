@@ -86,8 +86,14 @@ npm run preview
 
 1. **Vite `base` 경로 설정**:
    - 저장소(`https://github.com/aromia115-bhjeon/blog`) 경로에 맞춰 `vite.config.ts`에 `base: '/blog/'` 설정 (커스텀 도메인 사용 시 `'/'`).
-2. **GitHub Actions 자동 배포**:
-   - `.github/workflows/deploy.yml`을 구성하여 `main` 브랜치 푸시 시 `npm ci` → `npm run build` → `actions/deploy-pages`로 `dist/` 정적 파일을 자동 배포.
+2. **Supabase 환경 변수 및 GitHub Repository Secrets 설정**:
+   - 로컬 개발 시 루트에 `.env` 파일을 만들고 `.env.example`을 참고해 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`를 입력합니다.
+   - GitHub 저장소 `Settings → Secrets and variables → Actions → New repository secret`에 아래 2개 시크릿을 등록합니다:
+     - `VITE_SUPABASE_URL`: Supabase Project URL
+     - `VITE_SUPABASE_ANON_KEY`: Supabase `anon` public key
+   - Supabase SQL Editor에서 `supabase/schema.sql`을 실행해 `blog_items` 테이블, `blog-media` 버킷, 공개 읽기/관리자 쓰기 RLS 정책을 생성하고, 필요 시 `node --experimental-strip-types scripts/seed-supabase.ts`로 초기 시드 데이터를 업로드합니다.
+3. **GitHub Actions 자동 배포**:
+   - `.github/workflows/deploy.yml`을 구성하여 `main` 브랜치 푸시 시 `npm ci` → `npm run typecheck && npm run build` → `actions/deploy-pages`로 `dist/` 정적 파일을 자동 배포.
 3. **정적 에셋 경로 검증**:
    - 프로필 이미지(`assets/bhjeon.jpg`) 등 정적 리소스는 `import.meta.env.BASE_URL` 또는 ES 모듈 임포트를 사용해 서브패스 환경에서도 404 없이 로드되도록 처리.
 4. *(대안)* Vercel 또는 Netlify 연동 시에도 동일한 `npm run build` (`dist/`) 출력물로 무설정 자동 배포 가능.

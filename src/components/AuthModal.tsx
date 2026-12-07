@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import './Modal.css';
 
 interface AuthModalProps {
@@ -7,20 +8,52 @@ interface AuthModalProps {
   onSuccess: () => void;
 }
 
-const ADMIN_EMAIL = 'aromia115@gmail.com';
-const ADMIN_PASSWORD = '!Gallery88';
+const LOCAL_ADMIN_EMAIL = 'aromia115@gmail.com';
+const LOCAL_ADMIN_PASSWORD = '!Gallery88';
 
 export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (email.trim() === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
-      setError('');
+    setError('');
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !password) {
+      setError('이메일 주소와 비밀번호를 입력해 주세요.');
+      return;
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      setIsSubmitting(true);
+      try {
+        const { error: authError } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+        if (authError) {
+          setError(`로그인 실패: ${authError.message}`);
+          return;
+        }
+        setEmail('');
+        setPassword('');
+        onSuccess();
+      } catch (err) {
+        setError(
+          `로그인 중 오류가 발생했습니다: ${err instanceof Error ? err.message : '네트워크 오류'}`,
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    if (cleanEmail === LOCAL_ADMIN_EMAIL && password === LOCAL_ADMIN_PASSWORD) {
       setEmail('');
       setPassword('');
       onSuccess();
@@ -38,7 +71,9 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
               운영자 인증
             </h2>
             <p className="modal-subtitle">
-              카드를 추가·수정·삭제하려면 운영자 e-mail address와 password를 입력하세요.
+              {isSupabaseConfigured
+                ? 'Supabase 관리자 계정(e-mail / password)으로 로그인하면 작성·수정·삭제가 활성화됩니다.'
+                : '카드를 추가·수정·삭제하려면 운영자 e-mail address와 password를 입력하세요.'}
             </p>
           </div>
           <button
@@ -94,8 +129,8 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
               <button type="button" className="btn-secondary" onClick={onClose}>
                 취소
               </button>
-              <button type="submit" className="btn-primary">
-                인증 확인
+              <button type="submit" className="btn-primary" disabled={isSubmitting}>
+                {isSubmitting ? '로그인 중...' : '인증 확인'}
               </button>
             </div>
           </div>

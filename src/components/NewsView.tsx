@@ -16,8 +16,8 @@ import './ContentContainers.css';
 
 interface NewsViewProps {
   items: ContentItem[];
-  onAddNew: () => void;
-  onEditItem: (item: ContentItem) => void;
+  onAddNew?: () => void;
+  onEditItem?: (item: ContentItem) => void;
 }
 
 function getItemImageUrl(item: ContentItem): string | undefined {
@@ -87,16 +87,18 @@ export function NewsView({ items, onAddNew, onEditItem }: NewsViewProps) {
                   >
                     Editorial Reader →
                   </button>
-                  <button
-                    type="button"
-                    className="card-edit-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onEditItem(featured);
-                    }}
-                  >
-                    수정
-                  </button>
+                  {onEditItem && (
+                    <button
+                      type="button"
+                      className="card-edit-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditItem(featured);
+                      }}
+                    >
+                      수정
+                    </button>
+                  )}
                 </div>
               </div>
               <h2 className="news-featured-title">{featured.title}</h2>
@@ -153,16 +155,18 @@ export function NewsView({ items, onAddNew, onEditItem }: NewsViewProps) {
                     >
                       Editorial Reader →
                     </button>
-                    <button
-                      type="button"
-                      className="card-edit-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEditItem(item);
-                      }}
-                    >
-                      수정
-                    </button>
+                    {onEditItem && (
+                      <button
+                        type="button"
+                        className="card-edit-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditItem(item);
+                        }}
+                      >
+                        수정
+                      </button>
+                    )}
                   </div>
                 </div>
                 <h3 className="news-row-title">{item.title}</h3>

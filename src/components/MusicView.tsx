@@ -14,8 +14,8 @@ import './ContentContainers.css';
 
 interface MusicViewProps {
   items: ContentItem[];
-  onAddNew: () => void;
-  onEditItem: (item: ContentItem) => void;
+  onAddNew?: () => void;
+  onEditItem?: (item: ContentItem) => void;
 }
 
 export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
@@ -184,13 +184,15 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
                         Suno AI ↗
                       </a>
                     )}
-                    <button
-                      type="button"
-                      className="card-edit-btn"
-                      onClick={() => onEditItem(item)}
-                    >
-                      수정
-                    </button>
+                    {onEditItem && (
+                      <button
+                        type="button"
+                        className="card-edit-btn"
+                        onClick={() => onEditItem(item)}
+                      >
+                        수정
+                      </button>
+                    )}
                   </div>
                 </article>
               );

@@ -7,8 +7,8 @@ import './Workflow.css';
 
 interface WorkflowProps {
   steps: WorkflowStep[];
-  onAddClick: () => void;
-  onEditClick: (step: WorkflowStep) => void;
+  onAddClick?: () => void;
+  onEditClick?: (step: WorkflowStep) => void;
 }
 
 const URL_REGEX = /(https?:\/\/[^\s<>"']+)/g;
@@ -95,11 +95,13 @@ export function Workflow({ steps, onAddClick, onEditClick }: WorkflowProps) {
               </p>
             </div>
 
-            <div>
-              <button type="button" className="btn-secondary" onClick={onAddClick}>
-                + 포트폴리오 카드 추가
-              </button>
-            </div>
+            {onAddClick && (
+              <div>
+                <button type="button" className="btn-secondary" onClick={onAddClick}>
+                  + 포트폴리오 카드 추가
+                </button>
+              </div>
+            )}
 
             <ol className="workflow-step-nav" aria-label="제작 워크플로 단계">
               {displaySteps.map((item, index) => {
@@ -139,14 +141,16 @@ export function Workflow({ steps, onAddClick, onEditClick }: WorkflowProps) {
                       <span className="workflow-output">
                         산출물: {renderTextWithLinks(item.output)}
                       </span>
-                      <button
-                        type="button"
-                        className="card-edit-btn"
-                        onClick={() => onEditClick(item)}
-                        aria-label={`${item.title} 카드 수정`}
-                      >
-                        수정
-                      </button>
+                      {onEditClick && (
+                        <button
+                          type="button"
+                          className="card-edit-btn"
+                          onClick={() => onEditClick(item)}
+                          aria-label={`${item.title} 카드 수정`}
+                        >
+                          수정
+                        </button>
+                      )}
                     </div>
                   </div>
                   <h3 className="workflow-card-title">{item.title}</h3>

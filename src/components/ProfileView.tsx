@@ -8,8 +8,8 @@ import './ContentContainers.css';
 interface ProfileViewProps {
   theme: ThemeMode;
   portfolioSteps: WorkflowStep[];
-  onAddPortfolio: () => void;
-  onEditPortfolio: (step: WorkflowStep) => void;
+  onAddPortfolio?: () => void;
+  onEditPortfolio?: (step: WorkflowStep) => void;
 }
 
 export function ProfileView({
