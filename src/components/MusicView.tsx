@@ -51,7 +51,7 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
         return;
       }
 
-      const record = await getAudioRecord(rawAudio || item.id);
+      const record = await getAudioRecord(rawAudio.replace(/^idb:/i, '') || item.id);
       if (record?.dataUrl) {
         setActiveAudioSrc(record.dataUrl);
         setPlayingId(item.id);
@@ -59,7 +59,7 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
       }
 
       setAudioError(
-        '로컬 브라우저에만 저장된 음악 파일이거나 연결된 오디오 경로를 현재 기기에서 찾을 수 없습니다. 운영자 로그인 후 "수정"에서 음악 파일을 다시 업로드해 주세요.',
+        '로컬 원본 파일이 필요한 항목입니다. \'수정\'에서 파일을 다시 선택하거나 원본 파일이 있는 PC에서 동기화하세요.',
       );
       return;
     }
@@ -176,7 +176,7 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
                           setPlayingId(null);
                           setActiveAudioSrc(null);
                           setAudioError(
-                            '오디오 파일을 재생할 수 없습니다. 외부 링크를 확인하거나 "수정"에서 음악 파일을 다시 업로드해 주세요.',
+                            '로컬 원본 파일이 필요한 항목입니다. \'수정\'에서 파일을 다시 선택하거나 원본 파일이 있는 PC에서 동기화하세요.',
                           );
                         }}
                       />

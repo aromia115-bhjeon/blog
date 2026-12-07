@@ -82,7 +82,7 @@ export function AIArtsView({ items, onAddNew, onEditItem }: AIArtsViewProps) {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}>
                           <span>
                             {isBroken
-                              ? '이미지를 불러올 수 없습니다. 운영자 로그인 후 수정에서 이미지를 다시 등록해 주세요.'
+                              ? "로컬 원본 파일이 필요한 항목입니다. '수정'에서 파일을 다시 선택하거나 원본 파일이 있는 PC에서 동기화하세요."
                               : '등록된 이미지가 없습니다'}
                           </span>
                           {onEditItem && (

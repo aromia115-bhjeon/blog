@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ContentItem } from '../types/blog';
 import { isRecentItem, resolveAssetUrl } from '../utils/contentHelpers';
 import { MarkdownContent } from './MarkdownContent';
@@ -12,6 +12,12 @@ interface ContentDetailModalProps {
 
 export function ContentDetailModal({ item, onClose, onEdit }: ContentDetailModalProps) {
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setCopiedPrompt(false);
+    setImgFailed(false);
+  }, [item]);
 
   if (!item) return null;
 
@@ -62,17 +68,24 @@ export function ContentDetailModal({ item, onClose, onEdit }: ContentDetailModal
               alignItems: 'center',
             }}
           >
-            <img
-              src={resolvedMediaUrl}
-              alt={item.title}
-              style={{
-                maxWidth: '100%',
-                maxHeight: '80vh',
-                width: '100%',
-                height: 'auto',
-                objectFit: 'contain',
-              }}
-            />
+            {imgFailed ? (
+              <p style={{ padding: 20, margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+                로컬 원본 파일이 필요한 항목입니다. &apos;수정&apos;에서 파일을 다시 선택하거나 원본 파일이 있는 PC에서 동기화하세요.
+              </p>
+            ) : (
+              <img
+                src={resolvedMediaUrl}
+                alt={item.title}
+                onError={() => setImgFailed(true)}
+                style={{
+                  maxWidth: '100%',
+                  maxHeight: '80vh',
+                  width: '100%',
+                  height: 'auto',
+                  objectFit: 'contain',
+                }}
+              />
+            )}
           </div>
         )}
 

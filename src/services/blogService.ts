@@ -1,3 +1,4 @@
+import { INITIAL_CONTENT_ITEMS } from '../data/blogData';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import type { ContentCategory, ContentItem } from '../types/blog';
 import { getAudioRecord } from '../utils/audioStorage';
@@ -220,7 +221,7 @@ function dataUrlToBlob(dataUrl: string): { blob: Blob; ext: string } {
 }
 
 export async function uploadMediaToStorage(
-  fileOrDataUrl: File | string,
+  fileOrBlobOrDataUrl: Blob | File | string,
   folder: 'images' | 'audio' | 'thumbnails',
   fileNameHint?: string,
 ): Promise<{ url?: string; error?: string }> {
@@ -233,18 +234,22 @@ export async function uploadMediaToStorage(
     let ext = 'bin';
     let contentType: string | undefined;
 
-    if (typeof fileOrDataUrl === 'string') {
-      if (!fileOrDataUrl.startsWith('data:')) {
-        return { url: fileOrDataUrl };
+    if (typeof fileOrBlobOrDataUrl === 'string') {
+      if (!fileOrBlobOrDataUrl.startsWith('data:')) {
+        return { url: fileOrBlobOrDataUrl };
       }
-      const converted = dataUrlToBlob(fileOrDataUrl);
+      const converted = dataUrlToBlob(fileOrBlobOrDataUrl);
       body = converted.blob;
       ext = converted.ext;
       contentType = converted.blob.type;
+    } else if (fileOrBlobOrDataUrl instanceof File) {
+      body = fileOrBlobOrDataUrl;
+      ext = fileOrBlobOrDataUrl.name.split('.').pop()?.toLowerCase() || 'bin';
+      contentType = fileOrBlobOrDataUrl.type || undefined;
     } else {
-      body = fileOrDataUrl;
-      ext = fileOrDataUrl.name.split('.').pop()?.toLowerCase() || 'bin';
-      contentType = fileOrDataUrl.type || undefined;
+      body = fileOrBlobOrDataUrl;
+      contentType = fileOrBlobOrDataUrl.type || undefined;
+      ext = contentType?.split('/')[1]?.replace('jpeg', 'jpg').split(';')[0] || 'bin';
     }
 
     const safeBase = (fileNameHint || 'media')
@@ -274,81 +279,169 @@ export async function uploadMediaToStorage(
   }
 }
 
-function isRemoteOrStaticPath(url?: string | null): boolean {
+export function isUnmigratedLocalMedia(url?: string | null): boolean {
   const trimmed = (url ?? '').trim();
   if (!trimmed) return false;
-  return (
+  if (
     trimmed.startsWith('http://') ||
     trimmed.startsWith('https://') ||
     trimmed.startsWith('assets/') ||
     trimmed.startsWith('/assets/') ||
     trimmed.startsWith('/blog/assets/')
-  );
+  ) {
+    return false;
+  }
+  return true;
+}
+
+async function extractBlobFromUrlOrIdb(
+  rawUrl: string,
+  itemId: string,
+  fieldHint: 'image' | 'audio',
+): Promise<{ blob?: Blob; fileName?: string; staticUrl?: string }> {
+  const trimmed = rawUrl.trim();
+  const idbKey = trimmed.replace(/^idb:/i, '');
+
+  // 1) IndexedDB media store lookup (by explicit key or itemId)
+  for (const key of [idbKey, trimmed, itemId]) {
+    if (!key) continue;
+    const record = await getAudioRecord(key);
+    if (record?.dataUrl) {
+      return {
+        blob: dataUrlToBlob(record.dataUrl).blob,
+        fileName: record.fileName,
+      };
+    }
+  }
+
+  // 2) data: URL -> Blob
+  if (trimmed.startsWith('data:')) {
+    try {
+      const res = await fetch(trimmed);
+      return { blob: await res.blob() };
+    } catch {
+      return { blob: dataUrlToBlob(trimmed).blob };
+    }
+  }
+
+  // 3) blob: URL -> Blob
+  if (trimmed.startsWith('blob:')) {
+    try {
+      const res = await fetch(trimmed);
+      if (res.ok) {
+        return { blob: await res.blob() };
+      }
+    } catch {
+      // Stale blob URL
+    }
+  }
+
+  // 4) Fallback: check INITIAL_CONTENT_ITEMS or localStorage for matching item id
+  const candidates: ContentItem[] = [...INITIAL_CONTENT_ITEMS];
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem('bhjeon-content-items');
+      if (raw) {
+        const parsed = JSON.parse(raw) as ContentItem[];
+        if (Array.isArray(parsed)) {
+          candidates.unshift(...parsed);
+        }
+      }
+    } catch {
+      // Ignore storage parse failure
+    }
+  }
+
+  for (const cand of candidates) {
+    if (cand.id !== itemId) continue;
+    const fallbackUrl =
+      fieldHint === 'audio' ? cand.audioUrl : cand.imageUrl || cand.mediaUrl;
+    if (!fallbackUrl) continue;
+    if (!isUnmigratedLocalMedia(fallbackUrl)) {
+      return { staticUrl: fallbackUrl };
+    }
+    if (fallbackUrl.startsWith('data:')) {
+      return { blob: dataUrlToBlob(fallbackUrl).blob };
+    }
+  }
+
+  return {};
 }
 
 export async function prepareItemMediaForSupabase(item: ContentItem): Promise<{
   item: ContentItem;
+  uploadedCount: number;
+  missingMedia: boolean;
   warnings: string[];
 }> {
   const warnings: string[] = [];
+  let uploadedCount = 0;
+  let missingMedia = false;
+
   let nextImageUrl = item.imageUrl;
   let nextMediaUrl = item.mediaUrl;
   let nextAudioUrl = item.audioUrl;
 
   const imageCandidate = item.imageUrl || item.mediaUrl;
-  if (imageCandidate && !isRemoteOrStaticPath(imageCandidate)) {
-    if (imageCandidate.startsWith('data:')) {
-      const uploaded = await uploadMediaToStorage(imageCandidate, 'images', item.step || item.id);
+  if (imageCandidate && isUnmigratedLocalMedia(imageCandidate)) {
+    const extracted = await extractBlobFromUrlOrIdb(imageCandidate, item.id, 'image');
+    if (extracted.staticUrl) {
+      nextImageUrl = extracted.staticUrl;
+      nextMediaUrl = extracted.staticUrl;
+    } else if (extracted.blob) {
+      const uploaded = await uploadMediaToStorage(
+        extracted.blob,
+        'images',
+        extracted.fileName || item.step || item.id,
+      );
       if (uploaded.url) {
         nextImageUrl = uploaded.url;
         nextMediaUrl = uploaded.url;
-      } else if (uploaded.error) {
-        warnings.push(uploaded.error);
-      }
-    }
-  }
-
-  const audioCandidate = item.audioUrl;
-  if (audioCandidate && !isRemoteOrStaticPath(audioCandidate)) {
-    if (audioCandidate.startsWith('data:')) {
-      const uploaded = await uploadMediaToStorage(
-        audioCandidate,
-        'audio',
-        item.audioFileName || item.step || item.id,
-      );
-      if (uploaded.url) {
-        nextAudioUrl = uploaded.url;
+        uploadedCount += 1;
       } else if (uploaded.error) {
         warnings.push(uploaded.error);
       }
     } else {
-      const record = await getAudioRecord(audioCandidate);
-      if (record?.dataUrl) {
-        const uploaded = await uploadMediaToStorage(
-          record.dataUrl,
-          'audio',
-          record.fileName || item.audioFileName || item.step || item.id,
-        );
-        if (uploaded.url) {
-          nextAudioUrl = uploaded.url;
-        } else if (uploaded.error) {
-          warnings.push(uploaded.error);
-        }
-      }
+      missingMedia = true;
     }
-  } else if (!audioCandidate && item.hasUploadedAudio) {
-    const record = await getAudioRecord(item.id);
-    if (record?.dataUrl) {
+  }
+
+  const audioCandidate = item.audioUrl;
+  if (audioCandidate && isUnmigratedLocalMedia(audioCandidate)) {
+    const extracted = await extractBlobFromUrlOrIdb(audioCandidate, item.id, 'audio');
+    if (extracted.staticUrl) {
+      nextAudioUrl = extracted.staticUrl;
+    } else if (extracted.blob) {
       const uploaded = await uploadMediaToStorage(
-        record.dataUrl,
+        extracted.blob,
         'audio',
-        record.fileName || item.audioFileName || item.step || item.id,
+        extracted.fileName || item.audioFileName || item.step || item.id,
       );
       if (uploaded.url) {
         nextAudioUrl = uploaded.url;
+        uploadedCount += 1;
       } else if (uploaded.error) {
         warnings.push(uploaded.error);
       }
+    } else {
+      missingMedia = true;
+    }
+  } else if (!audioCandidate && item.hasUploadedAudio) {
+    const extracted = await extractBlobFromUrlOrIdb(item.id, item.id, 'audio');
+    if (extracted.blob) {
+      const uploaded = await uploadMediaToStorage(
+        extracted.blob,
+        'audio',
+        extracted.fileName || item.audioFileName || item.step || item.id,
+      );
+      if (uploaded.url) {
+        nextAudioUrl = uploaded.url;
+        uploadedCount += 1;
+      } else if (uploaded.error) {
+        warnings.push(uploaded.error);
+      }
+    } else {
+      missingMedia = true;
     }
   }
 
@@ -360,26 +453,50 @@ export async function prepareItemMediaForSupabase(item: ContentItem): Promise<{
       audioUrl: nextAudioUrl,
       hasUploadedAudio: Boolean(item.hasUploadedAudio || nextAudioUrl),
     },
+    uploadedCount,
+    missingMedia,
     warnings,
   };
 }
 
-export async function migrateLocalItemsToSupabase(localItems: ContentItem[]): Promise<{
+export interface MigrationSummary {
   migratedCount: number;
+  uploadedMediaCount: number;
+  missingMediaTitles: string[];
+  failedMediaTitles: string[];
+  updatedItems: ContentItem[];
   error?: string;
-}> {
+}
+
+export async function migrateLocalItemsToSupabase(
+  localItems: ContentItem[],
+): Promise<MigrationSummary> {
   if (!isSupabaseConfigured || !supabase) {
-    return { migratedCount: 0, error: 'Supabase가 설정되지 않았습니다.' };
+    return {
+      migratedCount: 0,
+      uploadedMediaCount: 0,
+      missingMediaTitles: [],
+      failedMediaTitles: [],
+      updatedItems: localItems,
+      error: 'Supabase가 설정되지 않았습니다.',
+    };
   }
 
   try {
     const prepared: ContentItem[] = [];
-    const allWarnings: string[] = [];
+    let uploadedMediaCount = 0;
+    const missingMediaTitles: string[] = [];
+    const failedMediaTitles: string[] = [];
+
     for (const item of localItems) {
       const result = await prepareItemMediaForSupabase(item);
       prepared.push(result.item);
+      uploadedMediaCount += result.uploadedCount;
+      if (result.missingMedia) {
+        missingMediaTitles.push(item.title);
+      }
       if (result.warnings.length > 0) {
-        allWarnings.push(...result.warnings);
+        failedMediaTitles.push(item.title);
       }
     }
 
@@ -389,15 +506,30 @@ export async function migrateLocalItemsToSupabase(localItems: ContentItem[]): Pr
       .upsert(rows, { onConflict: 'id' });
 
     if (error) {
-      return { migratedCount: 0, error: `마이그레이션 실패: ${error.message}` };
+      return {
+        migratedCount: 0,
+        uploadedMediaCount,
+        missingMediaTitles,
+        failedMediaTitles,
+        updatedItems: prepared,
+        error: `마이그레이션 실패: ${error.message}`,
+      };
     }
+
     return {
       migratedCount: rows.length,
-      error: allWarnings.length > 0 ? allWarnings[0] : undefined,
+      uploadedMediaCount,
+      missingMediaTitles,
+      failedMediaTitles,
+      updatedItems: prepared,
     };
   } catch (err) {
     return {
       migratedCount: 0,
+      uploadedMediaCount: 0,
+      missingMediaTitles: [],
+      failedMediaTitles: [],
+      updatedItems: localItems,
       error: `마이그레이션 중 오류: ${err instanceof Error ? err.message : '알 수 없는 오류'}`,
     };
   }

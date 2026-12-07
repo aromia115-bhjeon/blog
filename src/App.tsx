@@ -169,11 +169,27 @@ export function App() {
     setStorageWarning(null);
     const result = await migrateLocalItemsToSupabase(contentItems);
     setIsMigrating(false);
+
+    if (result.updatedItems.length > 0) {
+      setContentItems(normalizeContentItems(result.updatedItems));
+    }
+
     if (result.error) {
       setStorageWarning(result.error);
-    } else {
-      setStorageWarning(`로컬 항목 ${result.migratedCount}건을 Supabase에 동기화했습니다.`);
+      return;
     }
+
+    const parts = [
+      `총 ${result.migratedCount}건 동기화 완료`,
+      `미디어 Storage 업로드 ${result.uploadedMediaCount}건`,
+    ];
+    if (result.missingMediaTitles.length > 0) {
+      parts.push(`로컬 파일 미발견 건너뜀(${result.missingMediaTitles.join(', ')})`);
+    }
+    if (result.failedMediaTitles.length > 0) {
+      parts.push(`업로드 실패(${result.failedMediaTitles.join(', ')})`);
+    }
+    setStorageWarning(parts.join(' · '));
   };
 
   const saveContentItem = async (item: ContentItem, isNew: boolean) => {

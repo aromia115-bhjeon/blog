@@ -12,9 +12,11 @@ interface AIArtDetailModalProps {
 
 export function AIArtDetailModal({ item, onClose, onEdit }: AIArtDetailModalProps) {
   const [copied, setCopied] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
     setCopied(false);
+    setImgFailed(false);
   }, [item]);
 
   if (!item) return null;
@@ -55,12 +57,21 @@ export function AIArtDetailModal({ item, onClose, onEdit }: AIArtDetailModalProp
 
         <div className="art-detail-split">
           <div className="art-detail-image-box">
-            {imgSrc ? (
-              <img src={imgSrc} alt={item.title} className="art-detail-full-img" />
+            {imgSrc && !imgFailed ? (
+              <img
+                src={imgSrc}
+                alt={item.title}
+                className="art-detail-full-img"
+                onError={() => setImgFailed(true)}
+              />
             ) : (
               <div className="art-detail-empty-img">
                 <span>AI Artwork</span>
-                <small>수정 버튼을 눌러 이미지를 등록할 수 있습니다</small>
+                <small>
+                  {imgFailed
+                    ? "로컬 원본 파일이 필요한 항목입니다. '수정'에서 파일을 다시 선택하거나 원본 파일이 있는 PC에서 동기화하세요."
+                    : '수정 버튼을 눌러 이미지를 등록할 수 있습니다'}
+                </small>
               </div>
             )}
           </div>

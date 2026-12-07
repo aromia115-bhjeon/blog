@@ -85,7 +85,7 @@ function CinemaCardPreview({
       <span>16:9 Cinema</span>
       <small>
         {failed
-          ? '미디어를 불러올 수 없습니다 · 수정에서 링크를 확인해 주세요'
+          ? "로컬 원본 파일이 필요한 항목입니다. '수정'에서 파일을 다시 선택하거나 원본 파일이 있는 PC에서 동기화하세요."
           : title}
       </small>
     </div>
