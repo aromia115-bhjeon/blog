@@ -9,7 +9,6 @@ import type {
   FeaturedPost,
   NavItem,
   OperatorProfile,
-  WorkflowStep,
 } from '../types/blog';
 
 export const CONTENT_CATEGORIES: ContentCategory[] = [
@@ -477,57 +476,6 @@ export const STACK_RADAR_DATA = {
   labels: ['생성형 AI', '프롬프트·에이전트', 'React · TypeScript', 'AI 영상·음악', '클라우드 · 배포'],
   values: [92, 90, 86, 84, 82],
 };
-
-export const WORKFLOW_STEPS: WorkflowStep[] = [
-  {
-    id: 'portfolio-1',
-    step: 'Portfolio-2026-01',
-    year: 2026,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    title: '아이디어',
-    subtitle: '문제 정의 & 콘셉트 스케치',
-    description:
-      '일상 작업이나 창작 과정에서 발견한 병목을 정의하고, 생성형 AI와 웹 기술이 결합했을 때 가장 실용적인 해법을 스케치합니다.',
-    tools: ['요구사항 메모', '프롬프트 초안', '레퍼런스 리서치'],
-    output: '기획 브리프 & 핵심 가설',
-  },
-  {
-    id: 'portfolio-2',
-    step: 'Portfolio-2026-02',
-    year: 2026,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    title: '실험',
-    subtitle: '프롬프트 튜닝 & 프로토타이핑',
-    description:
-      '다양한 AI 모델과 코딩 에이전트를 조합해 빠르게 프로토타입을 만들고, 재현 가능한 프롬프트 패턴과 데이터 구조를 검증합니다.',
-    tools: ['AI 코딩 에이전트', '프롬프트 테스트', 'React/TS 샌드박스'],
-    output: '검증된 프롬프트 & PoC 코드',
-  },
-  {
-    id: 'portfolio-3',
-    step: 'Portfolio-2026-03',
-    year: 2026,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    title: '제작',
-    subtitle: '웹 앱 구현 & AI 미디어 프로덕션',
-    description:
-      '검증된 실험 결과를 실제 작동하는 웹 애플리케이션, 자동화 워크플로, 또는 AI 영상·음악 콘텐츠로 완성도 있게 구현합니다.',
-    tools: ['TypeScript', 'Vite', 'AI 영상·음악 툴'],
-    output: '배포 가능한 프로덕트 & 작품',
-  },
-  {
-    id: 'portfolio-4',
-    step: 'Portfolio-2026-04',
-    year: 2026,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    title: '기록',
-    subtitle: '아카이브 & 실전 가이드 공유',
-    description:
-      '성공과 시행착오를 포함한 전 과정을 코드·프롬프트 스니펫과 함께 정리하여, 누구나 바로 따라 할 수 있는 기록으로 남깁니다.',
-    tools: ['BHJEON AI Blog', 'GitHub', 'YouTube @VaraStory'],
-    output: '실무 가이드 & 오픈 아카이브',
-  },
-];
 
 export const OPERATOR_PROFILE: OperatorProfile = {
   name: 'Aromia',

@@ -4,7 +4,6 @@ import { AdminView } from './components/AdminView';
 import { AIArtsView } from './components/AIArtsView';
 import { AIPlayView } from './components/AIPlayView';
 import { AuthModal } from './components/AuthModal';
-import { CardEditorModal, type EditorTarget } from './components/CardEditorModal';
 import { CinemaView } from './components/CinemaView';
 import { ContactView } from './components/ContactView';
 import { ContentItemModal, type ContentEditorTarget } from './components/ContentItemModal';
@@ -14,7 +13,7 @@ import { Hero } from './components/Hero';
 import { MusicView } from './components/MusicView';
 import { NewsView } from './components/NewsView';
 import { ProfileView } from './components/ProfileView';
-import { INITIAL_CONTENT_ITEMS, WORKFLOW_STEPS } from './data/blogData';
+import { INITIAL_CONTENT_ITEMS } from './data/blogData';
 import { usePersistedState } from './hooks/usePersistedState';
 import { useTheme } from './hooks/useTheme';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
@@ -25,7 +24,7 @@ import {
   prepareItemMediaForSupabase,
   upsertBlogItem,
 } from './services/blogService';
-import type { ActiveMenu, ContentCategory, ContentItem, WorkflowStep } from './types/blog';
+import type { ActiveMenu, ContentCategory, ContentItem } from './types/blog';
 import { deleteAudioRecord } from './utils/audioStorage';
 import {
   addDeletedItemId,
@@ -36,11 +35,8 @@ import {
   parseStepYearAndSeq,
   removeDeletedItemId,
 } from './utils/contentHelpers';
-import { getNextPortfolioStep, normalizePortfolioSteps } from './utils/portfolioStep';
 
-type PendingAuthAction =
-  | { kind: 'content'; target: ContentEditorTarget }
-  | { kind: 'legacy'; target: EditorTarget };
+type PendingAuthAction = { kind: 'content'; target: ContentEditorTarget };
 
 export function App() {
   const { theme, toggleTheme } = useTheme();
@@ -54,18 +50,11 @@ export function App() {
     setStorageWarning,
   );
 
-  const [portfolioSteps, setPortfolioSteps] = usePersistedState<WorkflowStep[]>(
-    'bhjeon-portfolio',
-    WORKFLOW_STEPS,
-    normalizePortfolioSteps,
-  );
-
   const [supabaseUser, setSupabaseUser] = useState<User | null>(null);
   const [localAuthenticated, setLocalAuthenticated] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAuthAction | null>(null);
   const [activeContentTarget, setActiveContentTarget] = useState<ContentEditorTarget | null>(null);
-  const [activeLegacyTarget, setActiveLegacyTarget] = useState<EditorTarget | null>(null);
   const [isMigrating, setIsMigrating] = useState(false);
 
   // Only the authenticated owner can enter Admin mode or create/edit/delete cards.
@@ -124,15 +113,6 @@ export function App() {
     setAuthModalOpen(true);
   };
 
-  const requestPortfolioAction = (target: EditorTarget) => {
-    if (canWrite) {
-      setActiveLegacyTarget(target);
-      return;
-    }
-    setPendingAction({ kind: 'legacy', target });
-    setAuthModalOpen(true);
-  };
-
   const handleAuthSuccess = () => {
     if (!isSupabaseConfigured) {
       setLocalAuthenticated(true);
@@ -140,8 +120,6 @@ export function App() {
     setAuthModalOpen(false);
     if (pendingAction?.kind === 'content') {
       setActiveContentTarget(pendingAction.target);
-    } else if (pendingAction?.kind === 'legacy') {
-      setActiveLegacyTarget(pendingAction.target);
     } else {
       setActiveMenu('Admin');
     }
@@ -284,17 +262,7 @@ export function App() {
           />
         );
       case 'Profile':
-        return (
-          <ProfileView
-            theme={theme}
-            portfolioSteps={portfolioSteps}
-            contentItems={contentItems}
-            onAddPortfolio={canWrite ? () => requestPortfolioAction({ section: 'portfolio', mode: 'add' }) : undefined}
-            onEditPortfolio={
-              canWrite ? (item) => requestPortfolioAction({ section: 'portfolio', mode: 'edit', item }) : undefined
-            }
-          />
-        );
+        return <ProfileView theme={theme} contentItems={contentItems} />;
       case 'Contact':
         return <ContactView />;
       case 'Admin':
@@ -403,36 +371,6 @@ export function App() {
         onClose={() => setActiveContentTarget(null)}
         onSave={saveContentItem}
         onDelete={removeContentItem}
-      />
-
-      <CardEditorModal
-        target={activeLegacyTarget}
-        nextPortfolioStep={getNextPortfolioStep(portfolioSteps)}
-        onClose={() => setActiveLegacyTarget(null)}
-        onSaveAppTool={() => {}}
-        onDeleteAppTool={() => {}}
-        onSavePortfolio={(item, isNew, originalStep) =>
-          setPortfolioSteps((prev) =>
-            normalizePortfolioSteps(
-              isNew
-                ? [...prev, item]
-                : prev.map((s) =>
-                    (s.id && item.id ? s.id === item.id : s.step === (originalStep ?? item.step))
-                      ? item
-                      : s,
-                  ),
-            ),
-          )
-        }
-        onDeletePortfolio={(step) =>
-          setPortfolioSteps((prev) =>
-            normalizePortfolioSteps(prev.filter((s) => s.step !== step)),
-          )
-        }
-        onSaveBlog={() => {}}
-        onDeleteBlog={() => {}}
-        onSaveRecentWork={() => {}}
-        onDeleteRecentWork={() => {}}
       />
     </>
   );

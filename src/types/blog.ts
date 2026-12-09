@@ -77,18 +77,6 @@ export interface BlogPostCard {
   publishedAt: string;
 }
 
-export interface WorkflowStep {
-  id?: string;
-  step: string;
-  year?: number;
-  createdAt?: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  tools: string[];
-  output: string;
-}
-
 export interface ExternalLink {
   id: string;
   label: string;
@@ -105,5 +93,3 @@ export interface OperatorProfile {
   imageAlt: string;
   keywords: string[];
 }
-
-export type EditableSectionType = 'app-tool' | 'portfolio' | 'blog' | 'recent-works';
