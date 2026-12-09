@@ -176,6 +176,7 @@
 .hero-motion-code {
   margin: 0;
   padding: 14px;
+  min-height: 98px;
   border-radius: var(--radius-sm);
   background-color: var(--bg-subtle);
   font-family: var(--font-mono);
@@ -187,4 +188,6 @@
 
 .hero-motion-line {
   display: block;
+  white-space: pre-wrap;
+  word-break: keep-all;
 }
