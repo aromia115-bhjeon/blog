@@ -37,12 +37,51 @@ interface TopicChartProps {
   items?: ContentItem[];
 }
 
+const DOUGHNUT_BASE_COLORS = [
+  '#2563eb',
+  '#3b82f6',
+  '#60a5fa',
+  '#64748b',
+  '#475569',
+  '#94a3b8',
+  '#1d4ed8',
+  '#334155',
+];
+
 export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChartProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartRef = useRef<Chart | null>(null);
   const [chartView, setChartView] = useState<ChartView>('categories');
   const reducedMotion = usePrefersReducedMotion();
   const categoryCounts = useMemo(() => getCategoryItemCounts(items), [items]);
+
+  const legendItems = useMemo(() => {
+    const counts = ARCHIVE_CATEGORIES.map(
+      (c) => categoryCounts[c.label as ContentCategory] ?? 0,
+    );
+    const total = counts.reduce((sum, val) => sum + val, 0);
+    const isDark = theme === 'dark';
+
+    return ARCHIVE_CATEGORIES.map((cat, idx) => {
+      const count = counts[idx];
+      const percent = total > 0 ? ((count / total) * 100).toFixed(1).replace(/\.0$/, '') : '0';
+      const color = !selectedCategoryId
+        ? DOUGHNUT_BASE_COLORS[idx % DOUGHNUT_BASE_COLORS.length]
+        : cat.id === selectedCategoryId
+          ? '#2563eb'
+          : isDark
+            ? 'rgba(148, 163, 184, 0.22)'
+            : 'rgba(148, 163, 184, 0.35)';
+
+      return {
+        id: cat.id,
+        label: cat.label,
+        count,
+        percent,
+        color,
+      };
+    });
+  }, [categoryCounts, selectedCategoryId, theme]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -59,29 +98,7 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
     const surfaceBorder = isDark ? '#111827' : '#ffffff';
 
     if (chartView === 'categories') {
-      const baseColors = [
-        '#2563eb',
-        '#3b82f6',
-        '#60a5fa',
-        '#64748b',
-        '#475569',
-        '#94a3b8',
-        '#1d4ed8',
-        '#334155',
-      ];
-
-      const bgColors = ARCHIVE_CATEGORIES.map((cat, idx) => {
-        if (!selectedCategoryId) return baseColors[idx % baseColors.length];
-        return cat.id === selectedCategoryId
-          ? '#2563eb'
-          : isDark
-            ? 'rgba(148, 163, 184, 0.22)'
-            : 'rgba(148, 163, 184, 0.35)';
-      });
-
-      const counts = ARCHIVE_CATEGORIES.map(
-        (c) => categoryCounts[c.label as ContentCategory] ?? 0,
-      );
+      const counts = legendItems.map((entry) => entry.count);
       const total = counts.reduce((sum, val) => sum + val, 0);
       const formatPercent = (count: number) =>
         total > 0 ? ((count / total) * 100).toFixed(1).replace(/\.0$/, '') : '0';
@@ -89,12 +106,12 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
       const doughnutConfig: ChartConfiguration<'doughnut'> = {
         type: 'doughnut',
         data: {
-          labels: ARCHIVE_CATEGORIES.map((c) => c.label),
+          labels: legendItems.map((entry) => entry.label),
           datasets: [
             {
               label: '카테고리 비중',
               data: counts,
-              backgroundColor: bgColors,
+              backgroundColor: legendItems.map((entry) => entry.color),
               borderColor: surfaceBorder,
               borderWidth: 2,
               hoverOffset: 6,
@@ -108,25 +125,7 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
           cutout: '62%',
           plugins: {
             legend: {
-              position: 'bottom',
-              labels: {
-                color: textColor,
-                padding: 14,
-                usePointStyle: true,
-                pointStyle: 'circle',
-                font: { size: 12 },
-                generateLabels: (chart) => {
-                  const defaultItems = Chart.defaults.plugins.legend.labels.generateLabels(chart);
-                  return defaultItems.map((item, idx) => {
-                    const count = counts[idx] ?? 0;
-                    const baseLabel = ARCHIVE_CATEGORIES[idx]?.label ?? item.text;
-                    return {
-                      ...item,
-                      text: `${baseLabel} (${count}건 · ${formatPercent(count)}%)`,
-                    };
-                  });
-                },
-              },
+              display: false,
             },
             tooltip: {
               backgroundColor: isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.96)',
@@ -206,7 +205,7 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
         chartRef.current = null;
       }
     };
-  }, [theme, chartView, selectedCategoryId, reducedMotion, categoryCounts]);
+  }, [theme, chartView, selectedCategoryId, reducedMotion, legendItems]);
 
   return (
     <div className="chart-panel">
@@ -254,9 +253,26 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
         />
       </div>
 
+      {chartView === 'categories' && (
+        <ul className="chart-legend-list" aria-label="5대 카테고리 분포 범례">
+          {legendItems.map((entry) => (
+            <li key={entry.id} className="chart-legend-item">
+              <span
+                className="chart-legend-dot"
+                style={{ backgroundColor: entry.color }}
+                aria-hidden="true"
+              />
+              <span className="chart-legend-text">
+                {entry.label} ({entry.count}건 · {entry.percent}%)
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <p className="sr-only">
         {chartView === 'categories'
-          ? ARCHIVE_CATEGORIES.map((c) => `${c.label} ${c.count}개`).join(', ')
+          ? legendItems.map((entry) => `${entry.label} ${entry.count}건 (${entry.percent}%)`).join(', ')
           : STACK_RADAR_DATA.labels.map(
               (label, i) => `${label} ${STACK_RADAR_DATA.values[i]}점`,
             ).join(', ')}
