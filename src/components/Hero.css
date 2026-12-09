@@ -67,6 +67,10 @@
   word-break: keep-all;
 }
 
+.hero-title-highlight {
+  color: var(--accent-red);
+}
+
 .hero-subtitle {
   margin: 0;
   max-width: 58ch;
@@ -108,11 +112,11 @@
 }
 
 .hero-motion-tag {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
   color: var(--text-muted);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   flex: 1;
 }
 
@@ -139,35 +143,88 @@
   padding: 8px;
 }
 
-.motion-path {
+.pipeline-track {
+  stroke: var(--border-strong);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+
+.pipeline-pulse {
+  stroke: var(--accent-primary);
+  stroke-width: 2.5;
+  stroke-dasharray: 10 8;
+  opacity: 0.18;
+  transition: opacity var(--transition-base);
+}
+
+.pipeline-pulse.is-active {
+  opacity: 1;
+  animation: pipeline-flow 1.2s linear infinite;
+}
+
+.pipeline-feedback {
   stroke: var(--border-strong);
   stroke-width: 1.75;
-  stroke-dasharray: 6 6;
-  animation: flow-dash 16s linear infinite;
+  stroke-dasharray: 5 5;
+  opacity: 0.65;
+  transition: stroke var(--transition-base), opacity var(--transition-base);
 }
 
-.motion-path-2 {
+.pipeline-feedback.is-active {
   stroke: var(--accent-primary);
-  opacity: 0.55;
-  animation-direction: reverse;
+  opacity: 0.95;
+  animation: pipeline-flow 1.8s linear infinite;
 }
 
-.motion-node {
-  fill: var(--text-muted);
+.pipeline-node {
+  cursor: pointer;
 }
 
-.motion-node-accent {
+.pipeline-node-ring {
+  fill: none;
+  stroke: var(--accent-primary);
+  stroke-width: 1.5;
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.pipeline-node.is-active .pipeline-node-ring {
+  opacity: 0.45;
+}
+
+.pipeline-node-circle {
+  fill: var(--bg-surface);
+  stroke: var(--border-strong);
+  stroke-width: 1.75;
+  transition: fill var(--transition-base), stroke var(--transition-base);
+}
+
+.pipeline-node.is-active .pipeline-node-circle {
   fill: var(--accent-primary);
+  stroke: var(--accent-primary);
 }
 
-@keyframes flow-dash {
+.pipeline-node-label {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--text-secondary);
+  transition: fill var(--transition-base);
+}
+
+.pipeline-node.is-active .pipeline-node-label {
+  fill: var(--accent-contrast);
+}
+
+@keyframes pipeline-flow {
   to {
-    stroke-dashoffset: -120;
+    stroke-dashoffset: -36;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .motion-path {
+  .pipeline-pulse.is-active,
+  .pipeline-feedback.is-active {
     animation: none;
     stroke-dasharray: none;
   }
@@ -175,19 +232,40 @@
 
 .hero-motion-code {
   margin: 0;
-  padding: 14px;
-  min-height: 98px;
+  padding: 12px 14px;
+  min-height: 106px;
   border-radius: var(--radius-sm);
   background-color: var(--bg-subtle);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  line-height: 1.65;
+  font-family: inherit;
+  font-size: 0.88rem;
+  line-height: 1.6;
   color: var(--text-primary);
-  overflow-x: auto;
+}
+
+.hero-motion-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .hero-motion-line {
   display: block;
   white-space: pre-wrap;
   word-break: keep-all;
+}
+
+.hero-motion-step {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.hero-motion-step.is-active {
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
+  font-weight: 600;
 }

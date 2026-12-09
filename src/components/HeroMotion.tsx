@@ -5,46 +5,60 @@ const WORKFLOW_SCENARIOS = [
   {
     label: 'AGENTIC -> MULTIMODAL',
     steps: [
-      'step[01] : 에이전트 목표 설정 & 컨텍스트 설계',
-      'step[02] : 멀티모달 생성 & 인터랙티브 코드 제작',
-      'step[03] : 피지컬·실전 환경 검증 & 아카이빙',
+      '[1] : 에이전트 목표 설정 & 컨텍스트 설계',
+      '[2] : 멀티모달 생성 & 인터랙티브 코드 제작',
+      '[3] : 피지컬·실전 환경 검증 & 아카이빙',
     ],
   },
   {
     label: 'SYSTEM -> ARCHIVE',
     steps: [
-      'step[01] : 가설 수립 & 프롬프트 아키텍처',
-      'step[02] : 웹 앱·에이전트 모듈 프로토타이핑',
-      'step[03] : 영상·아트·오디오 통합 릴리즈',
+      '[1] : 가설 수립 & 프롬프트 아키텍처',
+      '[2] : 웹 앱·에이전트 모듈 프로토타이핑',
+      '[3] : 영상·아트·오디오 통합 릴리즈',
     ],
   },
   {
     label: 'INTENT -> CREATION',
     steps: [
-      'step[01] : 창작 의도 정의 & 레퍼런스 설계',
-      'step[02] : AI 에이전트·모델 오케스트레이션',
-      'step[03] : 큐레이션·검증 및 실전 프로덕션',
+      '[1] : 창작 의도 정의 & 레퍼런스 설계',
+      '[2] : AI 에이전트·모델 오케스트레이션',
+      '[3] : 큐레이션·검증 및 실전 프로덕션',
     ],
   },
 ] as const;
 
-const CYCLE_INTERVAL_MS = 4600;
+const STEP_INTERVAL_MS = 1600;
+
+const PIPELINE_NODES = [
+  { id: 0, label: '[1]', cx: 52, cy: 48 },
+  { id: 1, label: '[2]', cx: 180, cy: 48 },
+  { id: 2, label: '[3]', cx: 308, cy: 48 },
+] as const;
 
 export function HeroMotion() {
   const reducedMotion = usePrefersReducedMotion();
   const [activeIdx, setActiveIdx] = useState(0);
+  const [activeStep, setActiveStep] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
 
   useEffect(() => {
     if (reducedMotion || isHovered) return;
     const timer = window.setInterval(() => {
-      setActiveIdx((prev) => (prev + 1) % WORKFLOW_SCENARIOS.length);
-    }, CYCLE_INTERVAL_MS);
+      setActiveStep((prevStep) => {
+        if (prevStep < 2) {
+          return prevStep + 1;
+        }
+        setActiveIdx((prevIdx) => (prevIdx + 1) % WORKFLOW_SCENARIOS.length);
+        return 0;
+      });
+    }, STEP_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [reducedMotion, isHovered, activeIdx]);
 
   const handleNext = () => {
     setActiveIdx((prev) => (prev + 1) % WORKFLOW_SCENARIOS.length);
+    setActiveStep(0);
   };
 
   const current = WORKFLOW_SCENARIOS[activeIdx];
@@ -70,35 +84,78 @@ export function HeroMotion() {
       </div>
 
       <svg
-        className="hero-motion-svg"
-        viewBox="0 0 360 120"
+        className="hero-motion-svg hero-pipeline-svg"
+        viewBox="0 0 360 116"
         fill="none"
         aria-hidden="true"
       >
+        {/* Base forward tracks: [1] -> [2] -> [3] */}
+        <path d="M74 48 H158" className="pipeline-track" />
+        <path d="M202 48 H286" className="pipeline-track" />
+
+        {/* Feedback loop track: [3] -> [1] */}
         <path
-          d="M24 60 H110 C140 60 140 28 175 28 H336"
-          className="motion-path motion-path-1"
+          d="M308 68 C308 102, 52 102, 52 68"
+          className={`pipeline-feedback ${activeStep === 2 ? 'is-active' : ''}`}
+        />
+
+        {/* Active signal pulses along connectors */}
+        <path
+          d="M74 48 H158"
+          className={`pipeline-pulse ${activeStep === 0 ? 'is-active' : ''}`}
         />
         <path
-          d="M24 60 H110 C140 60 140 92 175 92 H336"
-          className="motion-path motion-path-2"
+          d="M202 48 H286"
+          className={`pipeline-pulse ${activeStep === 1 ? 'is-active' : ''}`}
         />
-        <circle cx="24" cy="60" r="5" className="motion-node" />
-        <circle cx="175" cy="28" r="4" className="motion-node" />
-        <circle cx="175" cy="92" r="4" className="motion-node" />
-        <circle cx="336" cy="28" r="5" className="motion-node-accent" />
-        <circle cx="336" cy="92" r="5" className="motion-node-accent" />
+
+        {/* Nodes [1], [2], [3] */}
+        {PIPELINE_NODES.map((node) => {
+          const isActive = activeStep === node.id;
+          return (
+            <g
+              key={node.id}
+              className={`pipeline-node ${isActive ? 'is-active' : ''}`}
+              onClick={() => setActiveStep(node.id)}
+            >
+              <circle
+                cx={node.cx}
+                cy={node.cy}
+                r={isActive ? 21 : 19}
+                className="pipeline-node-ring"
+              />
+              <circle
+                cx={node.cx}
+                cy={node.cy}
+                r={17}
+                className="pipeline-node-circle"
+              />
+              <text
+                x={node.cx}
+                y={node.cy + 1}
+                textAnchor="middle"
+                dominantBaseline="central"
+                className="pipeline-node-label"
+              >
+                {node.label}
+              </text>
+            </g>
+          );
+        })}
       </svg>
 
-      <pre className="hero-motion-code">
-        <code>
-          {current.steps.map((line) => (
-            <span key={line} className="hero-motion-line">
+      <div className="hero-motion-code">
+        <ul className="hero-motion-steps" aria-label="워크플로 단계">
+          {current.steps.map((line, idx) => (
+            <li
+              key={line}
+              className={`hero-motion-line hero-motion-step ${activeStep === idx ? 'is-active' : ''}`}
+            >
               {line}
-            </span>
+            </li>
           ))}
-        </code>
-      </pre>
+        </ul>
+      </div>
     </div>
   );
 }

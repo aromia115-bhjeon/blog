@@ -33,6 +33,7 @@
   --accent-hover: #1d4ed8;
   --accent-soft: rgba(37, 99, 235, 0.08);
   --accent-contrast: #ffffff;
+  --accent-red: #dc2626;
 
   --status-bg: #eff6ff;
   --status-text: #1d4ed8;
@@ -59,6 +60,7 @@
   --accent-hover: #60a5fa;
   --accent-soft: rgba(59, 130, 246, 0.14);
   --accent-contrast: #ffffff;
+  --accent-red: #f87171;
 
   --status-bg: rgba(59, 130, 246, 0.14);
   --status-text: #93c5fd;

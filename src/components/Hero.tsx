@@ -21,7 +21,11 @@ export function Hero({ onNavigateMenu }: HeroProps) {
           </div>
 
           <h1 id="hero-heading" className="hero-title">
-            {BLOG_IDENTITY.headline}
+            {'상상을 코드와 미디어로 구현하는 곳,\n차세대 '}
+            <span className="hero-title-highlight">AI 창작</span>
+            {'과 '}
+            <span className="hero-title-highlight">기술</span>
+            {'의 기록'}
           </h1>
 
           <p className="hero-subtitle">{BLOG_IDENTITY.subHeadline}</p>
