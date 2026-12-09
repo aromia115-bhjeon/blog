@@ -182,6 +182,29 @@ export const APP_LAB_HIGHLIGHTS: Array<{ title: string; description: string }> =
   },
 ];
 
+export const MUSIC_HIGHLIGHTS: Array<{ title: string; description: string }> = [
+  {
+    title: '서정과 내면 풍경의 사운드스케이프',
+    description:
+      '자연의 시간과 사유의 결을 따라 흐르는 뉴에이지·피아노·스트링 선율로 공간의 정서와 여운을 세밀하게 직조합니다.',
+  },
+  {
+    title: '시네마와 다큐멘터리를 위한 OST 설계',
+    description:
+      '장면의 호흡과 서사적 긴장감에 맞춰 테마 모티프와 다이내믹을 설계하여 영상의 감정선과 몰입도를 한층 끌어올립니다.',
+  },
+  {
+    title: '스타일 프롬프트와 편곡 디렉팅',
+    description:
+      '악기 편성과 템포, 공간감, 보컬·인스트루멘털 방향성을 정교하게 지시해 의도한 음향 질감을 일관되게 구현합니다.',
+  },
+  {
+    title: '자작 트랙과 오디오 아카이브',
+    description:
+      'Suno AI 기반 생성 트랙과 직접 작·편곡한 곡들을 작업 노트와 함께 체계적으로 정리해 재청취와 확장이 가능한 사운드 기록으로 남깁니다.',
+  },
+];
+
 export const INITIAL_CONTENT_ITEMS: ContentItem[] = [
   {
     id: 'news-2026-01',

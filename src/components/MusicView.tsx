@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { MUSIC_HIGHLIGHTS } from '../data/blogData';
 import type { ContentItem } from '../types/blog';
 import { getAudioRecord } from '../utils/audioStorage';
 import {
@@ -9,6 +10,7 @@ import {
 } from '../utils/contentHelpers';
 import { ContainerHeader } from './ContainerHeader';
 import { EmptyFilterState } from './EmptyFilterState';
+import { HighlightGrid } from './HighlightGrid';
 import { MarkdownContent } from './MarkdownContent';
 import './ContentContainers.css';
 
@@ -79,7 +81,9 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onAddNew={onAddNew}
-        />
+        >
+          <HighlightGrid items={MUSIC_HIGHLIGHTS} ariaLabel="Music 큐레이션 및 사운드 디렉팅 기준" />
+        </ContainerHeader>
 
         {audioError && (
           <p className="form-error" role="alert" style={{ marginBottom: 16 }}>
