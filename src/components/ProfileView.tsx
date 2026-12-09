@@ -1,5 +1,5 @@
 import { OPERATOR_PROFILE, PUBLIC_LINKS } from '../data/blogData';
-import type { ThemeMode, WorkflowStep } from '../types/blog';
+import type { ContentItem, ThemeMode, WorkflowStep } from '../types/blog';
 import { ContainerHeader } from './ContainerHeader';
 import { TopicChart } from './TopicChart';
 import { Workflow } from './Workflow';
@@ -8,6 +8,7 @@ import './ContentContainers.css';
 interface ProfileViewProps {
   theme: ThemeMode;
   portfolioSteps: WorkflowStep[];
+  contentItems: ContentItem[];
   onAddPortfolio?: () => void;
   onEditPortfolio?: (step: WorkflowStep) => void;
 }
@@ -18,6 +19,7 @@ const INLINE_AVATAR_FALLBACK =
 export function ProfileView({
   theme,
   portfolioSteps,
+  contentItems,
   onAddPortfolio,
   onEditPortfolio,
 }: ProfileViewProps) {
@@ -83,7 +85,7 @@ export function ProfileView({
               <p className="about-bio preline-text">{OPERATOR_PROFILE.bio}</p>
             </article>
 
-            <TopicChart theme={theme} selectedCategoryId={null} />
+            <TopicChart theme={theme} selectedCategoryId={null} items={contentItems} />
           </div>
         </div>
       </div>

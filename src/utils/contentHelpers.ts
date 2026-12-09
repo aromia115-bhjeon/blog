@@ -208,6 +208,51 @@ export function hydrateContentItems(
   return normalizeContentItems([...normalized, ...missingSeeds]);
 }
 
+export function normalizeCategoryName(raw?: string | null): ContentCategory | null {
+  const cleaned = (raw ?? '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+  switch (cleaned) {
+    case 'notes':
+    case 'news':
+      return 'Notes';
+    case 'artworks':
+    case 'ai arts':
+      return 'Artworks';
+    case 'cinema':
+    case 'cinema & video':
+    case 'cinema video':
+      return 'Cinema';
+    case 'music':
+      return 'Music';
+    case 'app lab':
+    case 'applab':
+    case 'ai play':
+      return 'App Lab';
+    default:
+      return null;
+  }
+}
+
+export function getCategoryItemCounts(
+  items: ContentItem[],
+  deletedIds: Set<string> = loadDeletedItemIds(),
+): Record<ContentCategory, number> {
+  const counts: Record<ContentCategory, number> = {
+    Notes: 0,
+    Artworks: 0,
+    Cinema: 0,
+    Music: 0,
+    'App Lab': 0,
+  };
+  for (const item of items) {
+    if (deletedIds.has(item.id)) continue;
+    const cat = normalizeCategoryName(item.category);
+    if (cat) {
+      counts[cat] += 1;
+    }
+  }
+  return counts;
+}
+
 export function getNextCategoryStep(
   items: ContentItem[],
   category: ContentCategory,

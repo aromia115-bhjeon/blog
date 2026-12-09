@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArcElement,
   Chart,
@@ -14,7 +14,8 @@ import {
 } from 'chart.js';
 import { ARCHIVE_CATEGORIES, STACK_RADAR_DATA } from '../data/blogData';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
-import type { ThemeMode } from '../types/blog';
+import type { ContentCategory, ContentItem, ThemeMode } from '../types/blog';
+import { getCategoryItemCounts } from '../utils/contentHelpers';
 
 Chart.register(
   ArcElement,
@@ -33,13 +34,15 @@ type ChartView = 'categories' | 'capabilities';
 interface TopicChartProps {
   theme: ThemeMode;
   selectedCategoryId: string | null;
+  items?: ContentItem[];
 }
 
-export function TopicChart({ theme, selectedCategoryId }: TopicChartProps) {
+export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChartProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartRef = useRef<Chart | null>(null);
   const [chartView, setChartView] = useState<ChartView>('categories');
   const reducedMotion = usePrefersReducedMotion();
+  const categoryCounts = useMemo(() => getCategoryItemCounts(items), [items]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -76,14 +79,24 @@ export function TopicChart({ theme, selectedCategoryId }: TopicChartProps) {
             : 'rgba(148, 163, 184, 0.35)';
       });
 
+      const counts = ARCHIVE_CATEGORIES.map(
+        (c) => categoryCounts[c.label as ContentCategory] ?? 0,
+      );
+      const total = counts.reduce((sum, val) => sum + val, 0);
+      const formatPercent = (count: number) =>
+        total > 0 ? ((count / total) * 100).toFixed(1).replace(/\.0$/, '') : '0';
+
       const doughnutConfig: ChartConfiguration<'doughnut'> = {
         type: 'doughnut',
         data: {
-          labels: ARCHIVE_CATEGORIES.map((c) => c.label),
+          labels: ARCHIVE_CATEGORIES.map((c, idx) => {
+            const count = counts[idx];
+            return `${c.label} (${count}건 · ${formatPercent(count)}%)`;
+          }),
           datasets: [
             {
               label: '카테고리 비중',
-              data: ARCHIVE_CATEGORIES.map((c) => c.count),
+              data: counts,
               backgroundColor: bgColors,
               borderColor: surfaceBorder,
               borderWidth: 2,
@@ -109,7 +122,11 @@ export function TopicChart({ theme, selectedCategoryId }: TopicChartProps) {
             },
             tooltip: {
               callbacks: {
-                label: (ctx) => ` ${ctx.label}: ${ctx.parsed}개 주제 노트`,
+                label: (ctx) => {
+                  const rawLabel = ARCHIVE_CATEGORIES[ctx.dataIndex]?.label ?? String(ctx.label);
+                  const count = Number(ctx.parsed ?? 0);
+                  return ` ${rawLabel}: ${count}건 (${formatPercent(count)}%)`;
+                },
               },
             },
           },
@@ -173,7 +190,7 @@ export function TopicChart({ theme, selectedCategoryId }: TopicChartProps) {
         chartRef.current = null;
       }
     };
-  }, [theme, chartView, selectedCategoryId, reducedMotion]);
+  }, [theme, chartView, selectedCategoryId, reducedMotion, categoryCounts]);
 
   return (
     <div className="chart-panel">

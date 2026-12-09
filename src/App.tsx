@@ -288,6 +288,7 @@ export function App() {
           <ProfileView
             theme={theme}
             portfolioSteps={portfolioSteps}
+            contentItems={contentItems}
             onAddPortfolio={canWrite ? () => requestPortfolioAction({ section: 'portfolio', mode: 'add' }) : undefined}
             onEditPortfolio={
               canWrite ? (item) => requestPortfolioAction({ section: 'portfolio', mode: 'edit', item }) : undefined
