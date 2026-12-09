@@ -24,7 +24,7 @@ export const BLOG_IDENTITY = {
   name: 'BHJEON AI Blog',
   headline: '상상을 코드와 미디어로 구현하는 곳,\n차세대 AI 창작과 기술의 기록',
   subHeadline:
-    '이론에 머물지 않는 프롬프트 엔지니어링과 웹·앱 개발부터 시네마, 디지털 아트, 오리지널 사운드 제작까지 실무 워크플로우를 공유합니다.',
+    '다가올 AI 네이티브 제작 시대를 앞서 실험하며, 실전 프롬프트와 웹·앱 코드부터 시네마, 비주얼 아트, 사운드 디자인까지 미래 지향적 창작 시스템과 워크플로우를 구축해 나갑니다.',
   primaryCtaLabel: '최신 프로젝트',
   primaryCtaHref: '#recent-works',
   keywords: ['Agentic AI', 'Multimodal AI', 'Physical AI'],
