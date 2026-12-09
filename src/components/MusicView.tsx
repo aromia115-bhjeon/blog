@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { MUSIC_HIGHLIGHTS } from '../data/blogData';
 import type { ContentItem } from '../types/blog';
 import { getAudioRecord } from '../utils/audioStorage';
@@ -20,11 +20,28 @@ interface MusicViewProps {
   onEditItem?: (item: ContentItem) => void;
 }
 
+function isAudioMediaUrl(url?: string | null): boolean {
+  const trimmed = (url ?? '').trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('data:audio/')) return true;
+  return /\.(mp3|wav|m4a|ogg|aac|flac|webm)(\?|$)/i.test(trimmed);
+}
+
+function getDirectAudioCandidate(item: ContentItem): string {
+  const explicitAudio = (item.audioUrl ?? '').trim();
+  if (explicitAudio) return explicitAudio;
+  const media = (item.mediaUrl ?? '').trim();
+  if (isAudioMediaUrl(media)) return media;
+  return '';
+}
+
 export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [playingId, setPlayingId] = useState<string | null>(null);
+  const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [activeAudioSrc, setActiveAudioSrc] = useState<string | null>(null);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const sorted = useMemo(() => sortContentNewestFirst(items), [items]);
   const filtered = useMemo(
@@ -34,43 +51,58 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
 
   const handleTogglePlay = async (item: ContentItem) => {
     setAudioError(null);
-    if (playingId === item.id) {
-      setPlayingId(null);
-      setActiveAudioSrc(null);
+
+    if (activeTrackId === item.id && activeAudioSrc && audioRef.current) {
+      if (audioRef.current.paused) {
+        try {
+          await audioRef.current.play();
+          setIsPlaying(true);
+        } catch {
+          setAudioError('브라우저에서 오디오 재생을 시작하지 못했습니다. 재생 바를 눌러 확인해 주세요.');
+        }
+      } else {
+        audioRef.current.pause();
+        setIsPlaying(false);
+      }
       return;
     }
 
-    if (item.hasUploadedAudio || item.audioUrl) {
-      const rawAudio = (item.audioUrl ?? '').trim();
-      const isDirectPlayable =
-        rawAudio.startsWith('http://') ||
-        rawAudio.startsWith('https://') ||
-        rawAudio.startsWith('data:');
+    if (audioRef.current && !audioRef.current.paused) {
+      audioRef.current.pause();
+    }
 
-      if (isDirectPlayable) {
-        setActiveAudioSrc(rawAudio);
-        setPlayingId(item.id);
-        return;
-      }
+    const rawAudio = getDirectAudioCandidate(item);
+    const isDirectPlayable =
+      rawAudio.startsWith('http://') ||
+      rawAudio.startsWith('https://') ||
+      rawAudio.startsWith('data:');
 
+    if (isDirectPlayable) {
+      setActiveTrackId(item.id);
+      setActiveAudioSrc(rawAudio);
+      setIsPlaying(true);
+      return;
+    }
+
+    if (item.hasUploadedAudio || rawAudio) {
       const record = await getAudioRecord(rawAudio.replace(/^idb:/i, '') || item.id);
       if (record?.dataUrl) {
+        setActiveTrackId(item.id);
         setActiveAudioSrc(record.dataUrl);
-        setPlayingId(item.id);
+        setIsPlaying(true);
         return;
       }
 
+      setActiveTrackId(null);
+      setActiveAudioSrc(null);
+      setIsPlaying(false);
       setAudioError(
         '로컬 원본 파일이 필요한 항목입니다. \'수정\'에서 파일을 다시 선택하거나 원본 파일이 있는 PC에서 동기화하세요.',
       );
       return;
     }
 
-    setActiveAudioSrc(null);
-    setPlayingId(item.id);
-    if (item.externalUrl) {
-      window.open(item.externalUrl, '_blank', 'noopener,noreferrer');
-    }
+    setAudioError('첨부된 음원 파일이 없습니다.');
   };
 
   return (
@@ -96,11 +128,21 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
         ) : (
           <div className="music-track-list">
             {filtered.map((item) => {
-              const isPlaying = playingId === item.id;
+              const isCurrentTrack = activeTrackId === item.id;
+              const isTrackPlaying = isCurrentTrack && isPlaying;
               const albumSrc = resolveAssetUrl(item.imageUrl || item.mediaUrl);
-              const hasLocalAudio = Boolean(item.hasUploadedAudio || item.audioUrl);
+              const hasAttachedAudio = Boolean(getDirectAudioCandidate(item) || item.hasUploadedAudio);
+
               return (
-                <article key={item.id} className="music-track-card">
+                <article
+                  key={item.id}
+                  className="music-track-card"
+                  style={
+                    isCurrentTrack
+                      ? { borderColor: 'var(--accent-primary)' }
+                      : undefined
+                  }
+                >
                   <div className="music-album-art">
                     {albumSrc ? (
                       <img
@@ -119,6 +161,7 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
                       {isRecentItem(item.createdAt) && (
                         <span className="workflow-new-badge">최신</span>
                       )}
+                      {isTrackPlaying && <span className="post-category">재생 중</span>}
                       <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                         {item.artist || 'Aromia · Suno AI'}
                         {item.duration ? ` · ${item.duration}` : ''}
@@ -165,19 +208,24 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
                         첨부 오디오: {item.audioFileName}
                       </span>
                     )}
-                    {isPlaying && hasLocalAudio && activeAudioSrc && (
+                    {isCurrentTrack && activeAudioSrc && (
                       <audio
+                        ref={audioRef}
                         key={`${item.id}-${activeAudioSrc}`}
                         src={activeAudioSrc}
                         controls
                         autoPlay
                         style={{ width: '100%', marginTop: 6 }}
+                        onPlay={() => setIsPlaying(true)}
+                        onPause={() => setIsPlaying(false)}
                         onEnded={() => {
-                          setPlayingId(null);
+                          setIsPlaying(false);
+                          setActiveTrackId(null);
                           setActiveAudioSrc(null);
                         }}
                         onError={() => {
-                          setPlayingId(null);
+                          setIsPlaying(false);
+                          setActiveTrackId(null);
                           setActiveAudioSrc(null);
                           setAudioError(
                             '로컬 원본 파일이 필요한 항목입니다. \'수정\'에서 파일을 다시 선택하거나 원본 파일이 있는 PC에서 동기화하세요.',
@@ -190,11 +238,19 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
                   <div className="music-track-actions">
                     <button
                       type="button"
-                      className={isPlaying ? 'btn-primary' : 'btn-secondary'}
+                      className={isTrackPlaying ? 'btn-primary' : 'btn-secondary'}
+                      disabled={!hasAttachedAudio}
+                      aria-disabled={!hasAttachedAudio}
+                      style={!hasAttachedAudio ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
                       onClick={() => void handleTogglePlay(item)}
                     >
-                      {isPlaying ? '⏸ 일시정지' : '▶ 트랙 재생'}
+                      {isTrackPlaying ? '⏸ 일시정지' : '▶ 트랙 재생'}
                     </button>
+                    {!hasAttachedAudio && (
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        첨부된 음원 파일이 없습니다
+                      </span>
+                    )}
                     {item.externalUrl && (
                       <a
                         href={item.externalUrl}

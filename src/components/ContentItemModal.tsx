@@ -1,12 +1,13 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { CONTENT_CATEGORIES } from '../data/blogData';
 import type { ContentCategory, ContentItem } from '../types/blog';
-import { deleteAudioRecord, readFileAsDataUrl, saveAudioRecord } from '../utils/audioStorage';
+import { deleteAudioRecord, saveAudioRecord } from '../utils/audioStorage';
 import {
   LEGACY_CREATED_AT,
   mergePrompts,
   parseStepYearAndSeq,
 } from '../utils/contentHelpers';
+import { AudioFileUploader } from './AudioFileUploader';
 import { ImageThumbnailUploader } from './ImageThumbnailUploader';
 import { RichTextArea } from './RichTextArea';
 import './Modal.css';
@@ -56,6 +57,7 @@ export function ContentItemModal({
   const [mediaUrl, setMediaUrl] = useState('');
   const [uploadedImageData, setUploadedImageData] = useState('');
   const [uploadedFileName, setUploadedFileName] = useState('');
+  const [uploadedAudioUrl, setUploadedAudioUrl] = useState('');
   const [uploadedAudioData, setUploadedAudioData] = useState('');
   const [uploadedAudioName, setUploadedAudioName] = useState('');
   const [audioRemoved, setAudioRemoved] = useState(false);
@@ -82,6 +84,7 @@ export function ContentItemModal({
       setUploadedImageData(isDataUrl ? existingImg : '');
       setUploadedFileName(isDataUrl ? '업로드된 로컬 이미지' : '');
       setMediaUrl(isDataUrl ? '' : existingImg);
+      setUploadedAudioUrl(item.audioUrl ?? '');
       setUploadedAudioData('');
       setUploadedAudioName(item.audioFileName ?? (item.hasUploadedAudio ? '업로드된 음악 파일' : ''));
       setAudioRemoved(false);
@@ -98,6 +101,7 @@ export function ContentItemModal({
       setUploadedImageData('');
       setUploadedFileName('');
       setMediaUrl('');
+      setUploadedAudioUrl('');
       setUploadedAudioData('');
       setUploadedAudioName('');
       setAudioRemoved(false);
@@ -118,29 +122,6 @@ export function ContentItemModal({
     if (!isEdit) {
       setStep(nextStepForCategory(nextCat));
     }
-  };
-
-  const handleAudioFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setFormError('');
-    setIsOptimizing(true);
-    try {
-      const dataUrl = await readFileAsDataUrl(file);
-      setUploadedAudioData(dataUrl);
-      setUploadedAudioName(file.name);
-      setAudioRemoved(false);
-    } catch {
-      setFormError('음악 파일을 읽을 수 없습니다. 다른 오디오 파일을 선택해 주세요.');
-    } finally {
-      setIsOptimizing(false);
-    }
-  };
-
-  const handleClearAudio = () => {
-    setUploadedAudioData('');
-    setUploadedAudioName('');
-    setAudioRemoved(true);
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -172,14 +153,20 @@ export function ContentItemModal({
       ? (isEdit ? target.item.promptEn ?? target.item.prompt : undefined)
       : (safeTrim(promptText) || undefined);
 
-    let hasUploadedAudio = isEdit ? Boolean(target.item.hasUploadedAudio && !audioRemoved) : false;
+    let hasUploadedAudio = isEdit ? Boolean((target.item.hasUploadedAudio || target.item.audioUrl) && !audioRemoved) : false;
     let savedAudioFileName = isEdit && !audioRemoved ? target.item.audioFileName : undefined;
+    let savedAudioUrl = audioRemoved ? undefined : (uploadedAudioUrl || (isEdit ? target.item.audioUrl : undefined));
 
-    if (uploadedAudioData) {
+    if (uploadedAudioUrl) {
+      hasUploadedAudio = true;
+      savedAudioFileName = uploadedAudioName || savedAudioFileName || 'uploaded-audio';
+      savedAudioUrl = uploadedAudioUrl;
+    } else if (uploadedAudioData) {
       try {
         await saveAudioRecord(itemId, uploadedAudioName || 'uploaded-audio', uploadedAudioData);
         hasUploadedAudio = true;
         savedAudioFileName = uploadedAudioName || 'uploaded-audio';
+        savedAudioUrl = undefined;
       } catch {
         setFormError(
           '브라우저 오디오 저장 공간이 부족하여 음악 파일을 저장하지 못했습니다. 더 작은 파일을 선택하거나 외부 링크를 이용해 주세요.',
@@ -190,6 +177,7 @@ export function ContentItemModal({
       await deleteAudioRecord(itemId);
       hasUploadedAudio = false;
       savedAudioFileName = undefined;
+      savedAudioUrl = undefined;
     }
 
     onSave(
@@ -218,7 +206,7 @@ export function ContentItemModal({
         duration: isEdit ? target.item.duration : undefined,
         hasUploadedAudio,
         audioFileName: savedAudioFileName,
-        audioUrl: audioRemoved ? undefined : (isEdit ? target.item.audioUrl : undefined),
+        audioUrl: savedAudioUrl,
         demoType: isEdit ? target.item.demoType : undefined,
       },
       !isEdit,
@@ -419,28 +407,19 @@ export function ContentItemModal({
           )}
 
           {isMusic && (
-            <div className="form-field">
-              <label htmlFor="ci-audio-file" className="form-label">
-                파일 업로드 (음악 파일 선택)
-              </label>
-              <input
-                id="ci-audio-file"
-                type="file"
-                accept="audio/*,.mp3,.wav,.m4a,.ogg"
-                className="form-input"
-                onChange={handleAudioFileChange}
-              />
-              {uploadedAudioName && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                  <span className="modal-subtitle" style={{ margin: 0 }}>
-                    선택된 파일: <strong>{uploadedAudioName}</strong>
-                  </span>
-                  <button type="button" className="card-edit-btn" onClick={handleClearAudio}>
-                    파일 제거
-                  </button>
-                </div>
-              )}
-            </div>
+            <AudioFileUploader
+              inputId="ci-audio-file"
+              audioUrl={uploadedAudioUrl}
+              audioFileName={uploadedAudioName}
+              uploadFileNameHint={step || category}
+              onChange={({ audioUrl, uploadedAudioData: nextData, audioFileName: nextName, removed }) => {
+                setUploadedAudioUrl(audioUrl);
+                setUploadedAudioData(nextData);
+                setUploadedAudioName(nextName);
+                setAudioRemoved(removed);
+              }}
+              onBusyChange={setIsOptimizing}
+            />
           )}
 
           <div className="form-field">

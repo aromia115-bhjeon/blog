@@ -1,12 +1,13 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { CONTENT_CATEGORIES } from '../data/blogData';
 import type { ContentCategory, ContentItem } from '../types/blog';
-import { readFileAsDataUrl, saveAudioRecord } from '../utils/audioStorage';
+import { saveAudioRecord } from '../utils/audioStorage';
 import {
   isRecentItem,
   parseStepYearAndSeq,
   sortContentNewestFirst,
 } from '../utils/contentHelpers';
+import { AudioFileUploader } from './AudioFileUploader';
 import { ContainerHeader } from './ContainerHeader';
 import { ImageThumbnailUploader } from './ImageThumbnailUploader';
 import { RichTextArea } from './RichTextArea';
@@ -67,6 +68,7 @@ export function AdminView({
   const [mediaUrl, setMediaUrl] = useState('');
   const [uploadedImageData, setUploadedImageData] = useState('');
   const [uploadedFileName, setUploadedFileName] = useState('');
+  const [uploadedAudioUrl, setUploadedAudioUrl] = useState('');
   const [uploadedAudioData, setUploadedAudioData] = useState('');
   const [uploadedAudioName, setUploadedAudioName] = useState('');
   const [externalUrl, setExternalUrl] = useState('');
@@ -116,27 +118,6 @@ export function AdminView({
     );
   }
 
-  const handleAudioFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setFormError('');
-    setIsOptimizing(true);
-    try {
-      const dataUrl = await readFileAsDataUrl(file);
-      setUploadedAudioData(dataUrl);
-      setUploadedAudioName(file.name);
-    } catch {
-      setFormError('음악 파일을 읽을 수 없습니다. 다른 오디오 파일을 선택해 주세요.');
-    } finally {
-      setIsOptimizing(false);
-    }
-  };
-
-  const handleClearAudio = () => {
-    setUploadedAudioData('');
-    setUploadedAudioName('');
-  };
-
   const resetForm = () => {
     setTitle('');
     setSubtitle('');
@@ -145,6 +126,7 @@ export function AdminView({
     setUploadedImageData('');
     setUploadedFileName('');
     setMediaUrl('');
+    setUploadedAudioUrl('');
     setUploadedAudioData('');
     setUploadedAudioName('');
     setExternalUrl('');
@@ -180,7 +162,12 @@ export function AdminView({
     try {
       let hasUploadedAudio = false;
       let savedAudioFileName: string | undefined;
-      if (uploadedAudioData) {
+      let savedAudioUrl: string | undefined;
+      if (uploadedAudioUrl) {
+        hasUploadedAudio = true;
+        savedAudioFileName = uploadedAudioName || 'uploaded-audio';
+        savedAudioUrl = uploadedAudioUrl;
+      } else if (uploadedAudioData) {
         try {
           await saveAudioRecord(itemId, uploadedAudioName || 'uploaded-audio', uploadedAudioData);
           hasUploadedAudio = true;
@@ -210,6 +197,7 @@ export function AdminView({
         promptEn: isArtworks ? safeTrim(promptText) || undefined : undefined,
         artist: safeTrim(artist) || 'Aromia',
         audioFileName: isMusic ? savedAudioFileName : undefined,
+        audioUrl: isMusic ? savedAudioUrl : undefined,
         hasUploadedAudio: isMusic ? hasUploadedAudio : undefined,
         demoType: isAppLab ? 'iframe' : undefined,
       };
@@ -454,28 +442,19 @@ export function AdminView({
               )}
 
               {isMusic && (
-                <div className="form-field">
-                  <label htmlFor="admin-music-file" className="form-label">
-                    파일 업로드 (음악 파일 선택, 선택)
-                  </label>
-                  <input
-                    id="admin-music-file"
-                    type="file"
-                    accept="audio/*,.mp3,.wav,.ogg,.m4a"
-                    className="form-input"
-                    onChange={handleAudioFileChange}
-                  />
-                  {uploadedAudioName && !isOptimizing && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <p className="modal-subtitle" style={{ margin: 0 }}>
-                        선택된 파일: <strong>{uploadedAudioName}</strong>
-                      </p>
-                      <button type="button" className="btn-secondary" onClick={handleClearAudio}>
-                        파일 제거
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <AudioFileUploader
+                  inputId="admin-music-file"
+                  label="파일 업로드 (음악 파일 선택, 선택)"
+                  audioUrl={uploadedAudioUrl}
+                  audioFileName={uploadedAudioName}
+                  uploadFileNameHint={assignedStep || category}
+                  onChange={({ audioUrl, uploadedAudioData: nextData, audioFileName: nextName }) => {
+                    setUploadedAudioUrl(audioUrl);
+                    setUploadedAudioData(nextData);
+                    setUploadedAudioName(nextName);
+                  }}
+                  onBusyChange={setIsOptimizing}
+                />
               )}
 
               {!isArtworks && (
