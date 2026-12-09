@@ -2,7 +2,16 @@ import { useState, type FormEvent } from 'react';
 import { ContainerHeader } from './ContainerHeader';
 import './ContentContainers.css';
 
-const CONTACT_EMAIL = 'aromia115@gmail.com';
+const RECIPIENT_USER = 'aromia115';
+const RECIPIENT_DOMAIN = 'gmail.com';
+
+function getRecipientEmail(): string {
+  return `${RECIPIENT_USER}@${RECIPIENT_DOMAIN}`;
+}
+
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
 
 const OFFICIAL_CHANNELS = [
   {
@@ -25,12 +34,15 @@ export function ContactView() {
   const [copied, setCopied] = useState(false);
   const [senderName, setSenderName] = useState('');
   const [senderEmail, setSenderEmail] = useState('');
+  const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const handleCopyEmail = async () => {
     try {
-      await navigator.clipboard.writeText(CONTACT_EMAIL);
+      await navigator.clipboard.writeText(getRecipientEmail());
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
@@ -38,13 +50,96 @@ export function ContactView() {
     }
   };
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleOpenMailtoFallback = () => {
+    const cleanName = senderName.trim() || '방문자';
+    const cleanEmail = senderEmail.trim() || '미입력';
+    const cleanSubject = subject.trim() || 'BHJEON AI Blog 문의';
+    const cleanBody = [
+      `보내는 분: ${cleanName}`,
+      `회신받을 이메일: ${cleanEmail}`,
+      '',
+      message.trim(),
+    ].join('\n');
+
+    const mailtoUrl = `mailto:${getRecipientEmail()}?subject=${encodeURIComponent(
+      `[BHJEON AI Blog] ${cleanSubject}`,
+    )}&body=${encodeURIComponent(cleanBody)}`;
+    window.location.href = mailtoUrl;
+  };
+
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!senderName.trim() || !senderEmail.trim() || !message.trim()) return;
-    setSubmitted(true);
-    setSenderName('');
-    setSenderEmail('');
-    setMessage('');
+    setSubmitted(false);
+    setSubmitError('');
+
+    const cleanName = senderName.trim();
+    const cleanEmail = senderEmail.trim();
+    const cleanSubject = subject.trim();
+    const cleanMessage = message.trim();
+
+    if (!cleanName) {
+      setSubmitError('이름 또는 소속을 입력해 주세요.');
+      return;
+    }
+    if (!cleanEmail || !isValidEmail(cleanEmail)) {
+      setSubmitError('올바른 회신받을 이메일 주소를 입력해 주세요.');
+      return;
+    }
+    if (!cleanSubject) {
+      setSubmitError('문의 제목을 입력해 주세요.');
+      return;
+    }
+    if (!cleanMessage) {
+      setSubmitError('문의 내용을 입력해 주세요.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const endpoint = `https://formsubmit.co/ajax/${getRecipientEmail()}`;
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          name: cleanName,
+          email: cleanEmail,
+          _replyto: cleanEmail,
+          _subject: `[BHJEON AI Blog 문의] ${cleanSubject}`,
+          message: cleanMessage,
+          _template: 'table',
+        }),
+      });
+
+      const data = (await response.json().catch(() => null)) as {
+        success?: boolean | string;
+        message?: string;
+      } | null;
+
+      if (!response.ok || data?.success === false || data?.success === 'false') {
+        throw new Error(
+          data?.message || `메일 전송 서버 응답 오류 (HTTP ${response.status})`,
+        );
+      }
+
+      setSubmitted(true);
+      setSenderName('');
+      setSenderEmail('');
+      setSubject('');
+      setMessage('');
+    } catch (err) {
+      const reason =
+        err instanceof Error && err.message
+          ? err.message
+          : '네트워크 연결 또는 메일 전송 서비스 응답 오류';
+      setSubmitError(
+        `메일 전송에 실패했습니다 (${reason}). 아래 버튼으로 메일 앱에서 바로 보내실 수 있습니다.`,
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -71,7 +166,7 @@ export function ContactView() {
                     fontSize: '0.88rem',
                   }}
                 >
-                  {CONTACT_EMAIL}
+                  {`${RECIPIENT_USER} [at] ${RECIPIENT_DOMAIN}`}
                 </code>
                 <button type="button" className="btn-primary" onClick={handleCopyEmail}>
                   {copied ? '복사 완료 ✓' : '이메일 복사'}
@@ -106,7 +201,7 @@ export function ContactView() {
           <article className="contact-card">
             <span className="section-eyebrow">Quick Inquiry</span>
             <h2 style={{ margin: 0, fontSize: '1.2rem' }}>간단한 문의 남기기</h2>
-            <form className="modal-form" onSubmit={handleSubmit}>
+            <form className="modal-form" onSubmit={handleSubmit} noValidate>
               <div className="form-field">
                 <label htmlFor="contact-name" className="form-label">
                   이름 / 소속
@@ -117,6 +212,8 @@ export function ContactView() {
                   className="form-input"
                   value={senderName}
                   onChange={(e) => setSenderName(e.target.value)}
+                  placeholder="홍길동 / OO연구소"
+                  disabled={isSubmitting}
                   required
                 />
               </div>
@@ -131,6 +228,24 @@ export function ContactView() {
                   className="form-input"
                   value={senderEmail}
                   onChange={(e) => setSenderEmail(e.target.value)}
+                  placeholder="reply@example.com"
+                  disabled={isSubmitting}
+                  required
+                />
+              </div>
+
+              <div className="form-field">
+                <label htmlFor="contact-subject" className="form-label">
+                  문의 제목
+                </label>
+                <input
+                  id="contact-subject"
+                  type="text"
+                  className="form-input"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="협업, 강의 또는 프로젝트 문의 제목"
+                  disabled={isSubmitting}
                   required
                 />
               </div>
@@ -144,6 +259,8 @@ export function ContactView() {
                   className="form-textarea"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
+                  placeholder="문의하실 내용을 입력해 주세요"
+                  disabled={isSubmitting}
                   required
                 />
               </div>
@@ -161,13 +278,41 @@ export function ContactView() {
                     fontWeight: 600,
                   }}
                 >
-                  문의가 접수되었습니다. 확인 후 빠르게 회신드리겠습니다.
+                  문의가 정상적으로 전송되었습니다. 확인 후 빠르게 회신드리겠습니다.
                 </p>
               )}
 
-              <div>
-                <button type="submit" className="btn-primary">
-                  문의 보내기
+              {submitError && (
+                <div
+                  role="alert"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                    padding: '10px 12px',
+                    borderRadius: 'var(--radius-sm)',
+                    backgroundColor: 'rgba(220, 38, 38, 0.1)',
+                    border: '1px solid rgba(220, 38, 38, 0.35)',
+                  }}
+                >
+                  <p className="form-error" style={{ margin: 0 }}>
+                    {submitError}
+                  </p>
+                  <div>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={handleOpenMailtoFallback}
+                    >
+                      메일 앱으로 바로 보내기 ↗
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                <button type="submit" className="btn-primary" disabled={isSubmitting}>
+                  {isSubmitting ? '전송 중...' : '문의 보내기'}
                 </button>
               </div>
             </form>
