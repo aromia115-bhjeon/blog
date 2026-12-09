@@ -27,7 +27,7 @@ export const BLOG_IDENTITY = {
     '이론에 그치지 않고 바로 실무에 쓸 수 있는 구체적인 프롬프트와 개발 코드, 그리고 AI 영상·음악 제작 워크플로를 기록합니다.',
   primaryCtaLabel: '최신 프로젝트',
   primaryCtaHref: '#recent-works',
-  keywords: ['AI', '강의', '클라우드'],
+  keywords: ['Agentic AI', 'Multimodal AI', 'Physical AI'],
 } as const;
 
 export const NAV_ITEMS: NavItem[] = [
@@ -45,7 +45,7 @@ export const MENU_METADATA: Record<
   { eyebrow: string; title: string; description: string }
 > = {
   Notes: {
-    eyebrow: 'Editorial Magazine · AI & Cloud',
+    eyebrow: 'Editorial Magazine · Agentic & Multimodal AI',
     title: 'Notes',
     description: '',
   },
@@ -512,7 +512,7 @@ export const OPERATOR_PROFILE: OperatorProfile = {
   bio: '생성형 AI와 웹 기술을 결합하여 새로운 디지털 경험과 프로덕트를 만듭니다. 복잡한 이론보다 실제 작동하는 코드와 워크플로를 중시하며, 프롬프트 엔지니어링부터 풀스택 웹 구현, AI 미디어 제작까지 1인 제작자로서 실험한 모든 과정을 기록합니다.',
   imagePath: 'assets/bhjeon.jpg',
   imageAlt: 'BHJEON AI Blog 운영자 Aromia 프로필 사진',
-  keywords: ['AI', '강의', '클라우드'],
+  keywords: ['Agentic AI', 'Multimodal AI', 'Physical AI'],
 };
 
 export const PUBLIC_LINKS: ExternalLink[] = [
