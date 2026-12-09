@@ -89,10 +89,7 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
       const doughnutConfig: ChartConfiguration<'doughnut'> = {
         type: 'doughnut',
         data: {
-          labels: ARCHIVE_CATEGORIES.map((c, idx) => {
-            const count = counts[idx];
-            return `${c.label} (${count}건 · ${formatPercent(count)}%)`;
-          }),
+          labels: ARCHIVE_CATEGORIES.map((c) => c.label),
           datasets: [
             {
               label: '카테고리 비중',
@@ -118,10 +115,29 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
                 usePointStyle: true,
                 pointStyle: 'circle',
                 font: { size: 12 },
+                generateLabels: (chart) => {
+                  const defaultItems = Chart.defaults.plugins.legend.labels.generateLabels(chart);
+                  return defaultItems.map((item, idx) => {
+                    const count = counts[idx] ?? 0;
+                    const baseLabel = ARCHIVE_CATEGORIES[idx]?.label ?? item.text;
+                    return {
+                      ...item,
+                      text: `${baseLabel} (${count}건 · ${formatPercent(count)}%)`,
+                    };
+                  });
+                },
               },
             },
             tooltip: {
+              backgroundColor: isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.96)',
+              titleColor: isDark ? '#f8fafc' : '#0f172a',
+              bodyColor: isDark ? '#e2e8f0' : '#1e293b',
+              borderColor: isDark ? 'rgba(148, 163, 184, 0.3)' : 'rgba(15, 23, 42, 0.14)',
+              borderWidth: 1,
+              padding: 10,
+              displayColors: true,
               callbacks: {
+                title: () => '',
                 label: (ctx) => {
                   const rawLabel = ARCHIVE_CATEGORIES[ctx.dataIndex]?.label ?? String(ctx.label);
                   const count = Number(ctx.parsed ?? 0);
