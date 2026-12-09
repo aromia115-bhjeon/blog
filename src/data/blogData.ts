@@ -22,9 +22,9 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 
 export const BLOG_IDENTITY = {
   name: 'BHJEON AI Blog',
-  headline: '생성형 AI와 웹 기술의 만남, 창작과 코드의 기록',
+  headline: '상상을 코드와 미디어로 구현하는 곳,\n차세대 AI 창작과 기술의 기록',
   subHeadline:
-    '이론에 그치지 않고 바로 실무에 쓸 수 있는 구체적인 프롬프트와 개발 코드, 그리고 AI 영상·음악 제작 워크플로를 기록합니다.',
+    '이론에 머물지 않는 프롬프트 엔지니어링과 웹·앱 개발부터 시네마, 디지털 아트, 오리지널 사운드 제작까지 실무 워크플로우를 공유합니다.',
   primaryCtaLabel: '최신 프로젝트',
   primaryCtaHref: '#recent-works',
   keywords: ['Agentic AI', 'Multimodal AI', 'Physical AI'],

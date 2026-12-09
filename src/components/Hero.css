@@ -58,11 +58,13 @@
 
 .hero-title {
   margin: 0;
-  font-size: clamp(2rem, 4.4vw, 3.35rem);
+  font-size: clamp(1.9rem, 4.1vw, 3.2rem);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.24;
   letter-spacing: -0.03em;
   color: var(--text-primary);
+  white-space: pre-line;
+  word-break: keep-all;
 }
 
 .hero-subtitle {
@@ -70,7 +72,8 @@
   max-width: 58ch;
   font-size: clamp(1rem, 1.5vw, 1.125rem);
   color: var(--text-secondary);
-  line-height: 1.7;
+  line-height: 1.72;
+  word-break: keep-all;
 }
 
 .hero-cta-row {
