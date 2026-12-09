@@ -4,6 +4,7 @@ import type { ContentCategory, ContentItem } from '../types/blog';
 import { getAudioRecord } from '../utils/audioStorage';
 import {
   getNextCategoryStep,
+  loadDeletedItemIds,
   normalizeContentItems,
   parseStepYearAndSeq,
   sortContentNewestFirst,
@@ -139,7 +140,12 @@ export async function fetchBlogItems(category?: ContentCategory): Promise<{
       };
     }
 
-    const mapped = normalizeContentItems(((data ?? []) as BlogItemRow[]).map(mapRowToContentItem));
+    const deletedIds = loadDeletedItemIds();
+    const mapped = normalizeContentItems(
+      ((data ?? []) as BlogItemRow[])
+        .map(mapRowToContentItem)
+        .filter((item) => !deletedIds.has(item.id)),
+    );
     return {
       items: sortContentNewestFirst(mapped),
       source: 'supabase',
@@ -189,15 +195,68 @@ export async function upsertBlogItem(item: ContentItem): Promise<{
   }
 }
 
-export async function deleteBlogItem(id: string): Promise<{ ok: boolean; error?: string }> {
+export function extractStorageObjectPath(url?: string | null): string | null {
+  const trimmed = (url ?? '').trim();
+  if (!trimmed) return null;
+  const marker = `/storage/v1/object/public/${BLOG_MEDIA_BUCKET}/`;
+  const idx = trimmed.indexOf(marker);
+  if (idx === -1) return null;
+  const rawPath = trimmed.slice(idx + marker.length).split('?')[0];
+  if (!rawPath) return null;
+  try {
+    return decodeURIComponent(rawPath);
+  } catch {
+    return rawPath;
+  }
+}
+
+export async function deleteBlogItem(
+  id: string,
+  targetItem?: ContentItem,
+  remainingItems: ContentItem[] = [],
+): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, error: 'Supabase가 설정되지 않았습니다.' };
   }
   try {
-    const { error } = await supabase.from(BLOG_ITEMS_TABLE).delete().eq('id', id);
+    const { error } = await supabase
+      .from(BLOG_ITEMS_TABLE)
+      .delete()
+      .eq('id', id)
+      .select('id');
     if (error) {
       return { ok: false, error: `Supabase 삭제 실패: ${error.message}` };
     }
+
+    if (targetItem) {
+      const candidatePaths = new Set<string>();
+      for (const url of [targetItem.imageUrl, targetItem.mediaUrl, targetItem.audioUrl]) {
+        const path = extractStorageObjectPath(url);
+        if (path) candidatePaths.add(path);
+      }
+
+      if (candidatePaths.size > 0) {
+        const referencedPaths = new Set<string>();
+        for (const item of remainingItems) {
+          if (item.id === id) continue;
+          for (const url of [item.imageUrl, item.mediaUrl, item.audioUrl]) {
+            const path = extractStorageObjectPath(url);
+            if (path) referencedPaths.add(path);
+          }
+        }
+        const unreferenced = Array.from(candidatePaths).filter(
+          (p) => !referencedPaths.has(p),
+        );
+        if (unreferenced.length > 0) {
+          try {
+            await supabase.storage.from(BLOG_MEDIA_BUCKET).remove(unreferenced);
+          } catch {
+            // Storage cleanup is best-effort and must not fail DB deletion
+          }
+        }
+      }
+    }
+
     return { ok: true };
   } catch (err) {
     return {
@@ -483,12 +542,14 @@ export async function migrateLocalItemsToSupabase(
   }
 
   try {
+    const deletedIds = loadDeletedItemIds();
+    const activeLocalItems = localItems.filter((item) => !deletedIds.has(item.id));
     const prepared: ContentItem[] = [];
     let uploadedMediaCount = 0;
     const missingMediaTitles: string[] = [];
     const failedMediaTitles: string[] = [];
 
-    for (const item of localItems) {
+    for (const item of activeLocalItems) {
       const result = await prepareItemMediaForSupabase(item);
       prepared.push(result.item);
       uploadedMediaCount += result.uploadedCount;

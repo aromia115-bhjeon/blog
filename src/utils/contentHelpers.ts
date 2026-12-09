@@ -148,15 +148,59 @@ export function normalizeContentItems(
   });
 }
 
+export const DELETED_IDS_STORAGE_KEY = 'bhjeon-deleted-ids';
+
+export function loadDeletedItemIds(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.localStorage.getItem(DELETED_IDS_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((v): v is string => typeof v === 'string' && v.length > 0));
+  } catch {
+    return new Set();
+  }
+}
+
+export function saveDeletedItemIds(ids: Set<string>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(DELETED_IDS_STORAGE_KEY, JSON.stringify(Array.from(ids)));
+  } catch {
+    // Ignore storage write failure
+  }
+}
+
+export function addDeletedItemId(id: string): Set<string> {
+  const next = loadDeletedItemIds();
+  next.add(id);
+  saveDeletedItemIds(next);
+  return next;
+}
+
+export function removeDeletedItemId(id: string): Set<string> {
+  const next = loadDeletedItemIds();
+  if (next.delete(id)) {
+    saveDeletedItemIds(next);
+  }
+  return next;
+}
+
 export function hydrateContentItems(
   storedItems: ContentItem[],
   seedItems: ContentItem[],
+  deletedIds: Set<string> = loadDeletedItemIds(),
 ): ContentItem[] {
-  const normalized = normalizeContentItems(storedItems);
+  const activeStored = storedItems.filter((item) => !deletedIds.has(item.id));
+  const normalized = normalizeContentItems(activeStored);
   const existingIds = new Set(normalized.map((item) => item.id));
   const existingSteps = new Set(normalized.map((item) => item.step));
   const missingSeeds = seedItems.filter(
-    (seed) => !existingIds.has(seed.id) && !existingSteps.has(seed.step),
+    (seed) =>
+      !deletedIds.has(seed.id) &&
+      !existingIds.has(seed.id) &&
+      !existingSteps.has(seed.step),
   );
   if (missingSeeds.length === 0) {
     return normalized;

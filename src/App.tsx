@@ -28,10 +28,13 @@ import {
 import type { ActiveMenu, ContentCategory, ContentItem, WorkflowStep } from './types/blog';
 import { deleteAudioRecord } from './utils/audioStorage';
 import {
+  addDeletedItemId,
   getNextCategoryStep,
   hydrateContentItems,
+  loadDeletedItemIds,
   normalizeContentItems,
   parseStepYearAndSeq,
+  removeDeletedItemId,
 } from './utils/contentHelpers';
 import { getNextPortfolioStep, normalizePortfolioSteps } from './utils/portfolioStep';
 
@@ -101,13 +104,9 @@ export function App() {
         return;
       }
       if (result.source === 'supabase' && result.items.length > 0) {
-        setContentItems((prev) => {
-          const byId = new Map(prev.map((item) => [item.id, item]));
-          for (const remoteItem of result.items) {
-            byId.set(remoteItem.id, remoteItem);
-          }
-          return hydrateContentItems(Array.from(byId.values()), INITIAL_CONTENT_ITEMS);
-        });
+        const deletedIds = loadDeletedItemIds();
+        const remoteActive = result.items.filter((item) => !deletedIds.has(item.id));
+        setContentItems(normalizeContentItems(remoteActive));
       }
     });
 
@@ -199,6 +198,7 @@ export function App() {
       const year = parseStepYearAndSeq(assignedStep, item.year).year;
       finalItem = { ...item, step: assignedStep, year };
     }
+    removeDeletedItemId(finalItem.id);
 
     if (isSupabaseConfigured && supabaseUser) {
       const prepared = await prepareItemMediaForSupabase(finalItem);
@@ -224,14 +224,18 @@ export function App() {
   };
 
   const removeContentItem = async (id: string) => {
+    addDeletedItemId(id);
+    const targetItem = contentItems.find((item) => item.id === id);
+    const remaining = contentItems.filter((item) => item.id !== id);
+    setContentItems(normalizeContentItems(remaining));
     void deleteAudioRecord(id);
+
     if (isSupabaseConfigured && supabaseUser) {
-      const deleted = await deleteBlogItem(id);
+      const deleted = await deleteBlogItem(id, targetItem, remaining);
       if (!deleted.ok && deleted.error) {
         setStorageWarning(deleted.error);
       }
     }
-    setContentItems((prev) => normalizeContentItems(prev.filter((item) => item.id !== id)));
   };
 
   const itemsFor = (cat: ContentCategory) =>
