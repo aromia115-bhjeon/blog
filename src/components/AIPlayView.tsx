@@ -25,6 +25,20 @@ function createEmptyBoard(): Stone[][] {
   return Array.from({ length: 9 }, () => Array<Stone>(9).fill(null));
 }
 
+function getValidExternalUrl(raw?: string | null): string | null {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function AIPlayView({ items, onAddNew, onEditItem }: AIPlayViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const sorted = useMemo(() => sortContentNewestFirst(items), [items]);
@@ -159,6 +173,7 @@ export function AIPlayView({ items, onAddNew, onEditItem }: AIPlayViewProps) {
         <div className="play-launcher-grid">
           {filtered.map((item) => {
             const thumbSrc = resolveAssetUrl(item.imageUrl || item.mediaUrl);
+            const validExternalUrl = getValidExternalUrl(item.externalUrl);
             return (
               <article
                 key={item.id}
@@ -187,22 +202,31 @@ export function AIPlayView({ items, onAddNew, onEditItem }: AIPlayViewProps) {
                 <h3 style={{ margin: 0, fontSize: '1.12rem' }}>{item.title}</h3>
                 <MarkdownContent text={item.description} />
                 <div className="music-track-actions">
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() => setActiveAppId(item.id)}
-                  >
-                    라이브 스테이지 실행
-                  </button>
-                  {item.externalUrl && (
+                  {validExternalUrl ? (
                     <a
-                      href={item.externalUrl}
+                      href={validExternalUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn-secondary"
+                      className="btn-primary"
+                      onClick={() => setActiveAppId(item.id)}
                     >
-                      소스 보기 ↗
+                      라이브 스테이지 실행 ↗
                     </a>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        disabled
+                        aria-disabled="true"
+                        style={{ opacity: 0.55, cursor: 'not-allowed' }}
+                      >
+                        라이브 스테이지 실행
+                      </button>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        외부 링크가 등록되지 않았습니다.
+                      </span>
+                    </>
                   )}
                 </div>
               </article>
