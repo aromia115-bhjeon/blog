@@ -85,6 +85,12 @@ export function ContactView() {
       setSubmitError('올바른 회신받을 이메일 주소를 입력해 주세요.');
       return;
     }
+    if (cleanEmail.toLowerCase() === getRecipientEmail().toLowerCase()) {
+      setSubmitError(
+        '수신자 주소와 동일한 이메일은 메일 서버 스팸 필터에 의해 지연·차단될 수 있습니다. 회신받을 본인(다른) 이메일을 입력하거나 아래 "메일 앱으로 바로 보내기"를 이용해 주세요.',
+      );
+      return;
+    }
     if (!cleanSubject) {
       setSubmitError('문의 제목을 입력해 주세요.');
       return;
@@ -95,6 +101,9 @@ export function ContactView() {
     }
 
     setIsSubmitting(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+
     try {
       const endpoint = `https://formsubmit.co/ajax/${getRecipientEmail()}`;
       const response = await fetch(endpoint, {
@@ -110,13 +119,20 @@ export function ContactView() {
           _subject: `[BHJEON AI Blog 문의] ${cleanSubject}`,
           message: cleanMessage,
           _template: 'table',
+          _captcha: 'false',
         }),
+        signal: controller.signal,
       });
 
-      const data = (await response.json().catch(() => null)) as {
-        success?: boolean | string;
-        message?: string;
-      } | null;
+      const rawText = await response.text().catch(() => '');
+      let data: { success?: boolean | string; message?: string } | null = null;
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as { success?: boolean | string; message?: string };
+        } catch {
+          data = null;
+        }
+      }
 
       if (!response.ok || data?.success === false || data?.success === 'false') {
         throw new Error(
@@ -130,14 +146,19 @@ export function ContactView() {
       setSubject('');
       setMessage('');
     } catch (err) {
-      const reason =
-        err instanceof Error && err.message
+      const isTimeout =
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === 'AbortError');
+      const reason = isTimeout
+        ? '메일 전송 서버 응답 시간(8초) 초과'
+        : err instanceof Error && err.message
           ? err.message
           : '네트워크 연결 또는 메일 전송 서비스 응답 오류';
       setSubmitError(
         `메일 전송에 실패했습니다 (${reason}). 아래 버튼으로 메일 앱에서 바로 보내실 수 있습니다.`,
       );
     } finally {
+      window.clearTimeout(timeoutId);
       setIsSubmitting(false);
     }
   };
