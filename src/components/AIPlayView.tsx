@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { APP_LAB_HIGHLIGHTS } from '../data/blogData';
 import type { ContentItem } from '../types/blog';
 import {
@@ -15,6 +15,7 @@ import './ContentContainers.css';
 
 interface AIPlayViewProps {
   items: ContentItem[];
+  focusLatestTrigger?: number;
   onAddNew?: () => void;
   onEditItem?: (item: ContentItem) => void;
 }
@@ -33,16 +34,54 @@ function getValidExternalUrl(raw?: string | null): string | null {
   }
 }
 
-export function AIPlayView({ items, onAddNew, onEditItem }: AIPlayViewProps) {
+export function AIPlayView({
+  items,
+  focusLatestTrigger = 0,
+  onAddNew,
+  onEditItem,
+}: AIPlayViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [highlightedCardId, setHighlightedCardId] = useState<string | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+
   const sorted = useMemo(() => sortContentNewestFirst(items), [items]);
   const filtered = useMemo(
     () => filterContentItems(sorted, searchQuery),
     [sorted, searchQuery],
   );
 
+  const newestItemId = sorted[0]?.id ?? null;
+
+  useEffect(() => {
+    if (!focusLatestTrigger) return;
+    setSearchQuery('');
+
+    let timerId: number | undefined;
+    const rafId = window.requestAnimationFrame(() => {
+      if (newestItemId) {
+        const targetEl = document.getElementById(`app-lab-card-${newestItemId}`);
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setHighlightedCardId(newestItemId);
+          timerId = window.setTimeout(() => {
+            setHighlightedCardId((curr) => (curr === newestItemId ? null : curr));
+          }, 1800);
+          return;
+        }
+      }
+      sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (timerId !== undefined) {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, [focusLatestTrigger, newestItemId]);
+
   return (
-    <section id="app-lab" className="menu-container-section">
+    <section ref={sectionRef} id="app-lab" className="menu-container-section">
       <div className="container">
         <ContainerHeader
           menu="App Lab"
@@ -60,8 +99,13 @@ export function AIPlayView({ items, onAddNew, onEditItem }: AIPlayViewProps) {
             {filtered.map((item) => {
               const thumbSrc = resolveAssetUrl(item.imageUrl || item.mediaUrl);
               const validExternalUrl = getValidExternalUrl(item.externalUrl);
+              const isFocusHighlighted = highlightedCardId === item.id;
               return (
-                <article key={item.id} className="play-launcher-card">
+                <article
+                  key={item.id}
+                  id={`app-lab-card-${item.id}`}
+                  className={`play-launcher-card ${isFocusHighlighted ? 'is-focus-highlight' : ''}`}
+                >
                   {thumbSrc && (
                     <div className="app-lab-card-thumb">
                       <img src={thumbSrc} alt={`${item.title} 썸네일`} loading="lazy" />

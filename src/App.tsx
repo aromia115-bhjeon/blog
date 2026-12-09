@@ -56,6 +56,7 @@ export function App() {
   const [pendingAction, setPendingAction] = useState<PendingAuthAction | null>(null);
   const [activeContentTarget, setActiveContentTarget] = useState<ContentEditorTarget | null>(null);
   const [isMigrating, setIsMigrating] = useState(false);
+  const [appLabFocusTrigger, setAppLabFocusTrigger] = useState(0);
 
   // Only the authenticated owner can enter Admin mode or create/edit/delete cards.
   const canWrite = Boolean(supabaseUser) || localAuthenticated;
@@ -257,6 +258,7 @@ export function App() {
         return (
           <AIPlayView
             items={itemsFor('App Lab')}
+            focusLatestTrigger={appLabFocusTrigger}
             onAddNew={canWrite ? () => requestContentAction({ mode: 'add', category: 'App Lab' }) : undefined}
             onEditItem={canWrite ? (item) => requestContentAction({ mode: 'edit', item }) : undefined}
           />
@@ -308,6 +310,10 @@ export function App() {
       <Hero
         onNavigateMenu={(menu) => {
           setActiveMenu(menu);
+          if (menu === 'App Lab') {
+            setAppLabFocusTrigger((prev) => prev + 1);
+            return;
+          }
           const mainEl = document.getElementById('main-content');
           if (mainEl) mainEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }}
