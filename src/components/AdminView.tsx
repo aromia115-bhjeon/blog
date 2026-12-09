@@ -5,11 +5,10 @@ import { readFileAsDataUrl, saveAudioRecord } from '../utils/audioStorage';
 import {
   isRecentItem,
   parseStepYearAndSeq,
-  resolveAssetUrl,
   sortContentNewestFirst,
 } from '../utils/contentHelpers';
-import { compressImageFile } from '../utils/imageCompression';
 import { ContainerHeader } from './ContainerHeader';
+import { ImageThumbnailUploader } from './ImageThumbnailUploader';
 import { RichTextArea } from './RichTextArea';
 import './ContentContainers.css';
 import './Modal.css';
@@ -87,7 +86,6 @@ export function AdminView({
   const isCinema = category === 'Cinema';
   const isMusic = category === 'Music';
   const isAppLab = category === 'App Lab';
-  const previewSrc = uploadedImageData || resolveAssetUrl(mediaUrl);
 
   const managedItems = useMemo(() => {
     const base =
@@ -117,29 +115,6 @@ export function AdminView({
       </section>
     );
   }
-
-  const handleImageFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setFormError('');
-    setIsOptimizing(true);
-    try {
-      const compressedDataUrl = await compressImageFile(file, 1400, 0.82);
-      setUploadedImageData(compressedDataUrl);
-      setUploadedFileName(file.name);
-      setMediaUrl('');
-    } catch {
-      setFormError('이미지 파일을 처리할 수 없습니다. 다른 이미지를 선택해 주세요.');
-    } finally {
-      setIsOptimizing(false);
-    }
-  };
-
-  const handleClearImage = () => {
-    setUploadedImageData('');
-    setUploadedFileName('');
-    setMediaUrl('');
-  };
 
   const handleAudioFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -199,9 +174,7 @@ export function AdminView({
 
     const itemId = `item-${Date.now()}`;
     const parsedYear = parseStepYearAndSeq(assignedStep, new Date().getFullYear()).year;
-    const resolvedImage = isCinema
-      ? undefined
-      : (uploadedImageData || safeTrim(mediaUrl) || undefined);
+    const resolvedImage = uploadedImageData || safeTrim(mediaUrl) || undefined;
 
     setIsSaving(true);
     try {
@@ -372,52 +345,21 @@ export function AdminView({
 
               {isArtworks && (
                 <>
-                  <div className="form-field">
-                    <label htmlFor="admin-art-file" className="form-label">
-                      AI 이미지 등록 (PC 파일 선택 또는 외부 URL 입력)
-                    </label>
-                    <input
-                      id="admin-art-file"
-                      type="file"
-                      accept="image/*"
-                      className="form-input"
-                      onChange={handleImageFileChange}
-                    />
-                    {isOptimizing && (
-                      <p className="modal-subtitle" style={{ margin: 0 }}>
-                        이미지 최적화 중...
-                      </p>
-                    )}
-                    {uploadedFileName && !isOptimizing && (
-                      <p className="modal-subtitle" style={{ margin: 0 }}>
-                        선택된 파일: <strong>{uploadedFileName}</strong>
-                      </p>
-                    )}
-                    <input
-                      id="admin-art-url"
-                      type="url"
-                      className="form-input"
-                      value={mediaUrl}
-                      onChange={(e) => {
-                        setMediaUrl(e.target.value);
-                        if (uploadedImageData) {
-                          setUploadedImageData('');
-                          setUploadedFileName('');
-                        }
-                      }}
-                      placeholder="또는 외부 이미지 URL 입력 (https://...)"
-                    />
-                    {previewSrc && (
-                      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
-                        <div className="art-upload-preview">
-                          <img src={previewSrc} alt="업로드 이미지 미리보기" />
-                        </div>
-                        <button type="button" className="btn-secondary" onClick={handleClearImage}>
-                          이미지 제거
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  <ImageThumbnailUploader
+                    inputId="admin-art-url"
+                    label="AI 이미지 등록 (PC 파일 선택 또는 외부 URL 입력)"
+                    placeholder="또는 외부 이미지 URL 입력 (https://...)"
+                    imageUrl={mediaUrl}
+                    uploadedImageData={uploadedImageData}
+                    uploadedFileName={uploadedFileName}
+                    uploadFileNameHint={assignedStep || category}
+                    onChange={({ imageUrl, uploadedImageData: nextData, uploadedFileName: nextName }) => {
+                      setMediaUrl(imageUrl);
+                      setUploadedImageData(nextData);
+                      setUploadedFileName(nextName);
+                    }}
+                    onBusyChange={setIsOptimizing}
+                  />
 
                   <div className="form-field">
                     <label htmlFor="admin-prompt" className="form-label">
@@ -494,52 +436,21 @@ export function AdminView({
                 </div>
               )}
 
-              {!isArtworks && !isCinema && (
-                <div className="form-field">
-                  <label htmlFor="admin-media-url" className="form-label">
-                    이미지 / 썸네일 URL (선택)
-                  </label>
-                  <input
-                    id="admin-media-url"
-                    type="url"
-                    className="form-input"
-                    value={mediaUrl}
-                    onChange={(e) => {
-                      setMediaUrl(e.target.value);
-                      if (uploadedImageData) {
-                        setUploadedImageData('');
-                        setUploadedFileName('');
-                      }
-                    }}
-                    placeholder="https://..."
-                  />
-                  {isAppLab && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}>
-                      <input
-                        id="admin-applab-file"
-                        type="file"
-                        accept="image/*"
-                        className="form-input"
-                        onChange={handleImageFileChange}
-                      />
-                      {uploadedFileName && !isOptimizing && (
-                        <p className="modal-subtitle" style={{ margin: 0 }}>
-                          선택된 파일: <strong>{uploadedFileName}</strong>
-                        </p>
-                      )}
-                      {previewSrc && (
-                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
-                          <div className="art-upload-preview">
-                            <img src={previewSrc} alt="App Lab 썸네일 미리보기" />
-                          </div>
-                          <button type="button" className="btn-secondary" onClick={handleClearImage}>
-                            이미지 제거
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+              {!isArtworks && (
+                <ImageThumbnailUploader
+                  inputId="admin-media-url"
+                  label="이미지 / 썸네일 URL (선택)"
+                  imageUrl={mediaUrl}
+                  uploadedImageData={uploadedImageData}
+                  uploadedFileName={uploadedFileName}
+                  uploadFileNameHint={assignedStep || category}
+                  onChange={({ imageUrl, uploadedImageData: nextData, uploadedFileName: nextName }) => {
+                    setMediaUrl(imageUrl);
+                    setUploadedImageData(nextData);
+                    setUploadedFileName(nextName);
+                  }}
+                  onBusyChange={setIsOptimizing}
+                />
               )}
 
               {isMusic && (
@@ -598,7 +509,7 @@ export function AdminView({
                   입력 초기화
                 </button>
                 <button type="submit" className="btn-primary" disabled={isOptimizing || isSaving}>
-                  {isSaving ? '등록 중...' : '카드 등록하기'}
+                  {isOptimizing ? '업로드 중...' : isSaving ? '등록 중...' : '카드 등록하기'}
                 </button>
               </div>
             </form>

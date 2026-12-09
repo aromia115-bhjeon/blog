@@ -240,6 +240,73 @@
   object-fit: contain;
 }
 
+.image-uploader-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.image-uploader-url-input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.image-uploader-file-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.image-uploader-file-btn.is-disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.image-uploader-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.image-uploader-status {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.image-uploader-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.image-uploader-thumb {
+  width: 120px;
+  max-height: 160px;
+}
+
+.image-uploader-thumb img {
+  max-height: 160px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .rich-editor-wrap {
   display: flex;
   flex-direction: column;
