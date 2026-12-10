@@ -20,7 +20,7 @@ interface AudioFileUploaderProps {
 
 export function AudioFileUploader({
   inputId,
-  label = '파일 업로드 (음악 파일 선택)',
+  label = '오디오 URL 또는 음악 파일 업로드 (선택)',
   audioUrl,
   audioFileName,
   uploadFileNameHint,
@@ -106,17 +106,47 @@ export function AudioFileUploader({
 
   return (
     <div className="form-field">
-      <label htmlFor={inputId} className="form-label">
+      <label htmlFor={`${inputId}-url`} className="form-label">
         {label}
       </label>
-      <input
-        id={inputId}
-        type="file"
-        accept="audio/*,.mp3,.wav,.m4a,.ogg"
-        className="form-input"
-        onChange={handleFileChange}
-        disabled={isUploading}
-      />
+
+      <div className="image-uploader-row">
+        <input
+          id={`${inputId}-url`}
+          type="url"
+          className="form-input image-uploader-url-input"
+          value={audioUrl}
+          onChange={(e) => {
+            setUploadError('');
+            setStatusMessage('');
+            const nextUrl = e.target.value;
+            onChange({
+              audioUrl: nextUrl,
+              uploadedAudioData: '',
+              audioFileName: nextUrl.trim() ? '' : audioFileName,
+              removed: !nextUrl.trim(),
+            });
+          }}
+          placeholder="https://... (.mp3, .wav, .m4a, .ogg)"
+          disabled={isUploading}
+        />
+
+        <label
+          htmlFor={inputId}
+          className={`btn-secondary image-uploader-file-btn ${isUploading ? 'is-disabled' : ''}`}
+        >
+          {isUploading ? '업로드 중...' : '음악 파일 선택'}
+          <input
+            id={inputId}
+            type="file"
+            accept="audio/*,.mp3,.wav,.m4a,.ogg"
+            className="sr-only"
+            onChange={handleFileChange}
+            disabled={isUploading}
+          />
+        </label>
+      </div>
+
       <p className="image-uploader-hint">
         지원 형식: MP3, WAV, M4A, OGG · 관리자 로그인 시 Supabase Storage에 직접 저장됩니다.
       </p>

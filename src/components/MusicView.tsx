@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MUSIC_HIGHLIGHTS } from '../data/blogData';
 import type { ContentItem } from '../types/blog';
 import { getAudioRecord } from '../utils/audioStorage';
@@ -35,14 +35,36 @@ function getDirectAudioCandidate(item: ContentItem): string {
   return '';
 }
 
+function formatAudioTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
+  const totalSec = Math.floor(seconds);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function cleanupAudioElement(audio: HTMLAudioElement | null): void {
+  if (!audio) return;
+  audio.pause();
+  audio.currentTime = 0;
+  audio.removeAttribute('src');
+  audio.load();
+}
+
 export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeAudioSrc, setActiveAudioSrc] = useState<string | null>(null);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(0.85);
+  const [isMuted, setIsMuted] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const detailPanelRef = useRef<HTMLElement | null>(null);
+  const selectionSeqRef = useRef(0);
 
   const sorted = useMemo(() => sortContentNewestFirst(items), [items]);
   const filtered = useMemo(
@@ -54,60 +76,118 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
     ? filtered.find((item) => item.id === selectedTrackId) ?? null
     : null;
 
-  const stopAudioPlayback = () => {
-    if (audioRef.current && !audioRef.current.paused) {
-      audioRef.current.pause();
-    }
+  const stopAudioPlayback = useCallback(() => {
+    selectionSeqRef.current += 1;
+    cleanupAudioElement(audioRef.current);
     setIsPlaying(false);
     setActiveAudioSrc(null);
+    setCurrentTime(0);
+    setDuration(0);
     setAudioError(null);
-  };
+  }, []);
 
+  const closeDetail = useCallback(() => {
+    stopAudioPlayback();
+    setSelectedTrackId(null);
+  }, [stopAudioPlayback]);
+
+  // Cleanup audio on component unmount (menu navigation away from Music)
+  useEffect(() => {
+    const audioEl = audioRef.current;
+    return () => {
+      cleanupAudioElement(audioEl);
+    };
+  }, []);
+
+  // Close & cleanup if selected track disappears (deleted or filtered out)
   useEffect(() => {
     if (selectedTrackId && !selectedTrack) {
-      stopAudioPlayback();
-      setSelectedTrackId(null);
+      closeDetail();
     }
-  }, [selectedTrackId, selectedTrack]);
+  }, [selectedTrackId, selectedTrack, closeDetail]);
 
-  const handleSelectTrack = (item: ContentItem) => {
-    stopAudioPlayback();
+  // Close & stop on ESC key, browser back/forward (popstate), or outside click
+  useEffect(() => {
+    if (!selectedTrackId) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeDetail();
+      }
+    };
+
+    const handlePopState = () => {
+      closeDetail();
+    };
+
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('.music-detail-panel, .music-minimal-card, .modal-backdrop')) {
+        return;
+      }
+      closeDetail();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('popstate', handlePopState);
+    document.addEventListener('mousedown', handlePointerDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('popstate', handlePopState);
+      document.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, [selectedTrackId, closeDetail]);
+
+  // Sync volume & mute state to HTMLAudioElement
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = volume;
+    audio.muted = isMuted;
+  }, [volume, isMuted, activeAudioSrc]);
+
+  const startAutoPlayForSrc = useCallback(async (src: string, seq: number) => {
+    setActiveAudioSrc(src);
+    setCurrentTime(0);
+    setDuration(0);
+
+    // Wait a microtask/frame so <audio src={src}> is mounted/updated
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+    if (selectionSeqRef.current !== seq) return;
+
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = volume;
+    audio.muted = isMuted;
+
+    try {
+      await audio.play();
+      if (selectionSeqRef.current === seq) {
+        setIsPlaying(true);
+      }
+    } catch {
+      // Browser autoplay policy (NotAllowedError) or network delay: keep paused cleanly
+      if (selectionSeqRef.current === seq) {
+        setIsPlaying(false);
+      }
+    }
+  }, [volume, isMuted]);
+
+  const handleSelectTrack = async (item: ContentItem) => {
     if (selectedTrackId === item.id) {
-      setSelectedTrackId(null);
+      closeDetail();
       return;
     }
+
+    stopAudioPlayback();
+    const seq = selectionSeqRef.current;
     setSelectedTrackId(item.id);
+
     window.requestAnimationFrame(() => {
       detailPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
-  };
-
-  const handleCloseDetail = () => {
-    stopAudioPlayback();
-    setSelectedTrackId(null);
-  };
-
-  const handleTogglePlay = async (item: ContentItem) => {
-    setAudioError(null);
-
-    if (selectedTrackId === item.id && activeAudioSrc && audioRef.current) {
-      if (audioRef.current.paused) {
-        try {
-          await audioRef.current.play();
-          setIsPlaying(true);
-        } catch {
-          setAudioError('브라우저에서 오디오 재생을 시작하지 못했습니다. 재생 바를 눌러 확인해 주세요.');
-        }
-      } else {
-        audioRef.current.pause();
-        setIsPlaying(false);
-      }
-      return;
-    }
-
-    if (audioRef.current && !audioRef.current.paused) {
-      audioRef.current.pause();
-    }
 
     const rawAudio = getDirectAudioCandidate(item);
     const isDirectPlayable =
@@ -116,28 +196,40 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
       rawAudio.startsWith('data:');
 
     if (isDirectPlayable) {
-      setActiveAudioSrc(rawAudio);
-      setIsPlaying(true);
+      await startAutoPlayForSrc(rawAudio, seq);
       return;
     }
 
     if (item.hasUploadedAudio || rawAudio) {
       const record = await getAudioRecord(rawAudio.replace(/^idb:/i, '') || item.id);
+      if (selectionSeqRef.current !== seq) return;
       if (record?.dataUrl) {
-        setActiveAudioSrc(record.dataUrl);
-        setIsPlaying(true);
+        await startAutoPlayForSrc(record.dataUrl, seq);
         return;
       }
-
-      setActiveAudioSrc(null);
-      setIsPlaying(false);
       setAudioError(
         '로컬 원본 파일이 필요한 항목입니다. \'수정\'에서 파일을 다시 선택하거나 원본 파일이 있는 PC에서 동기화하세요.',
       );
-      return;
     }
+  };
 
-    setAudioError('첨부된 음원 파일이 없습니다.');
+  const handleTogglePlayPause = async () => {
+    const audio = audioRef.current;
+    if (!audio || !activeAudioSrc) return;
+    setAudioError(null);
+
+    if (audio.paused) {
+      try {
+        await audio.play();
+        setIsPlaying(true);
+      } catch {
+        setIsPlaying(false);
+        setAudioError('오디오를 재생할 수 없습니다. 브라우저 설정 또는 음원 주소를 확인해 주세요.');
+      }
+    } else {
+      audio.pause();
+      setIsPlaying(false);
+    }
   };
 
   const selectedCoverSrc = selectedTrack
@@ -158,6 +250,33 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
         >
           <HighlightGrid items={MUSIC_HIGHLIGHTS} ariaLabel="Music 큐레이션 및 사운드 디렉팅 기준" />
         </ContainerHeader>
+
+        {/* Single persistent audio element for clean lifecycle & autoplay */}
+        <audio
+          ref={audioRef}
+          src={activeAudioSrc ?? undefined}
+          preload="metadata"
+          onLoadedMetadata={(e) => {
+            const d = e.currentTarget.duration;
+            if (Number.isFinite(d)) setDuration(d);
+          }}
+          onTimeUpdate={(e) => {
+            setCurrentTime(e.currentTarget.currentTime);
+          }}
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          onEnded={() => {
+            setIsPlaying(false);
+            setCurrentTime(0);
+          }}
+          onError={() => {
+            if (!activeAudioSrc) return;
+            setIsPlaying(false);
+            setAudioError(
+              '로컬 원본 파일이 필요한 항목입니다. \'수정\'에서 파일을 다시 선택하거나 원본 파일이 있는 PC에서 동기화하세요.',
+            );
+          }}
+        />
 
         {selectedTrack && (
           <article
@@ -191,7 +310,7 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
                 <button
                   type="button"
                   className="card-edit-btn"
-                  onClick={handleCloseDetail}
+                  onClick={closeDetail}
                   aria-label="상세 패널 닫기"
                 >
                   닫기 ✕
@@ -200,11 +319,18 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
             </div>
 
             <div className="music-detail-body">
-              <div className="music-detail-cover">
+              <div className={`music-detail-cover ${isPlaying ? 'is-playing' : ''}`}>
                 {selectedCoverSrc ? (
                   <img src={selectedCoverSrc} alt={selectedTrack.title} />
                 ) : (
                   <span>1:1 ALBUM</span>
+                )}
+                {isPlaying && (
+                  <div className="music-eq-indicator" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
                 )}
               </div>
 
@@ -262,47 +388,77 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
                   </p>
                 )}
 
-                {activeAudioSrc && (
-                  <audio
-                    ref={audioRef}
-                    key={`${selectedTrack.id}-${activeAudioSrc}`}
-                    src={activeAudioSrc}
-                    controls
-                    autoPlay
-                    style={{ width: '100%', marginTop: 6 }}
-                    onPlay={() => setIsPlaying(true)}
-                    onPause={() => setIsPlaying(false)}
-                    onEnded={() => {
-                      setIsPlaying(false);
-                      setActiveAudioSrc(null);
-                    }}
-                    onError={() => {
-                      setIsPlaying(false);
-                      setActiveAudioSrc(null);
-                      setAudioError(
-                        '로컬 원본 파일이 필요한 항목입니다. \'수정\'에서 파일을 다시 선택하거나 원본 파일이 있는 PC에서 동기화하세요.',
-                      );
-                    }}
-                  />
+                {!selectedHasAudio ? (
+                  <p className="music-no-audio-notice" role="status">
+                    등록된 오디오 파일이 없습니다
+                  </p>
+                ) : (
+                  activeAudioSrc && (
+                    <div className="music-player-box" aria-label="오디오 플레이어">
+                      <div className="music-player-main">
+                        <button
+                          type="button"
+                          className={isPlaying ? 'btn-primary' : 'btn-secondary'}
+                          onClick={() => void handleTogglePlayPause()}
+                          aria-label={isPlaying ? '일시정지' : '재생'}
+                        >
+                          {isPlaying ? '❚❚ 일시정지' : '▶ 재생'}
+                        </button>
+
+                        <input
+                          type="range"
+                          className="music-seek-slider"
+                          min={0}
+                          max={duration || 0}
+                          step={0.1}
+                          value={Math.min(currentTime, duration || 0)}
+                          onChange={(e) => {
+                            const nextTime = Number(e.target.value);
+                            setCurrentTime(nextTime);
+                            if (audioRef.current) {
+                              audioRef.current.currentTime = nextTime;
+                            }
+                          }}
+                          aria-label="재생 위치 조절"
+                        />
+
+                        <span className="music-time-display">
+                          {formatAudioTime(currentTime)} / {formatAudioTime(duration)}
+                        </span>
+                      </div>
+
+                      <div className="music-volume-row">
+                        <button
+                          type="button"
+                          className="card-edit-btn"
+                          onClick={() => setIsMuted((prev) => !prev)}
+                          aria-label={isMuted ? '음소거 해제' : '음소거'}
+                        >
+                          {isMuted || volume === 0 ? '🔇 음소거됨' : '🔊 볼륨'}
+                        </button>
+                        <input
+                          type="range"
+                          className="music-volume-slider"
+                          min={0}
+                          max={1}
+                          step={0.05}
+                          value={isMuted ? 0 : volume}
+                          onChange={(e) => {
+                            const nextVol = Number(e.target.value);
+                            setVolume(nextVol);
+                            if (nextVol > 0 && isMuted) {
+                              setIsMuted(false);
+                            }
+                          }}
+                          aria-label="음량 조절"
+                        />
+                      </div>
+                    </div>
+                  )
                 )}
 
-                <div className="music-track-actions" style={{ marginTop: 6 }}>
-                  <button
-                    type="button"
-                    className={isPlaying ? 'btn-primary' : 'btn-secondary'}
-                    disabled={!selectedHasAudio}
-                    aria-disabled={!selectedHasAudio}
-                    style={!selectedHasAudio ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                    onClick={() => void handleTogglePlay(selectedTrack)}
-                  >
-                    {isPlaying ? '⏸ 일시정지' : '▶ 트랙 재생'}
-                  </button>
-                  {!selectedHasAudio && (
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                      첨부된 음원 파일이 없습니다
-                    </span>
-                  )}
-                  {selectedTrack.externalUrl && (
+                {selectedTrack.externalUrl && (
+                  <div className="music-track-actions" style={{ marginTop: 4 }}>
                     <a
                       href={selectedTrack.externalUrl}
                       target="_blank"
@@ -311,8 +467,8 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
                     >
                       Suno AI ↗
                     </a>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             </div>
           </article>
@@ -333,11 +489,11 @@ export function MusicView({ items, onAddNew, onEditItem }: MusicViewProps) {
                   tabIndex={0}
                   aria-pressed={isSelected}
                   className={`music-minimal-card ${isSelected ? 'is-selected' : ''}`}
-                  onClick={() => handleSelectTrack(item)}
+                  onClick={() => void handleSelectTrack(item)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      handleSelectTrack(item);
+                      void handleSelectTrack(item);
                     }
                   }}
                 >
