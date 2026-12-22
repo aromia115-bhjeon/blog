@@ -1,18 +1,11 @@
 import { OPERATOR_PROFILE, PUBLIC_LINKS } from '../data/blogData';
-import type { ContentItem, ThemeMode } from '../types/blog';
 import { ContainerHeader } from './ContainerHeader';
-import { TopicChart } from './TopicChart';
 import './ContentContainers.css';
-
-interface ProfileViewProps {
-  theme: ThemeMode;
-  contentItems: ContentItem[];
-}
 
 const INLINE_AVATAR_FALLBACK =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="%231e293b"/><text x="60" y="68" text-anchor="middle" font-family="sans-serif" font-size="36" font-weight="700" fill="%2394a3b8">BH</text></svg>';
 
-export function ProfileView({ theme, contentItems }: ProfileViewProps) {
+export function ProfileView() {
   const avatarSrc = `${import.meta.env.BASE_URL}${OPERATOR_PROFILE.imagePath}`;
 
   return (
@@ -74,8 +67,6 @@ export function ProfileView({ theme, contentItems }: ProfileViewProps) {
               </h3>
               <p className="about-bio preline-text">{OPERATOR_PROFILE.bio}</p>
             </article>
-
-            <TopicChart theme={theme} selectedCategoryId={null} items={contentItems} />
           </div>
         </div>
       </div>

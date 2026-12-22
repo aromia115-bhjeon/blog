@@ -9,7 +9,7 @@ import { ContactView } from './components/ContactView';
 import { ContentItemModal, type ContentEditorTarget } from './components/ContentItemModal';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
-import { Hero } from './components/Hero';
+import { HomeView } from './components/HomeView';
 import { MusicView } from './components/MusicView';
 import { NewsView } from './components/NewsView';
 import { ProfileView } from './components/ProfileView';
@@ -227,9 +227,25 @@ export function App() {
     setActiveMenu(menu);
   };
 
+  const handleHeroNavigate = (menu: ActiveMenu) => {
+    handleSelectMenu(menu);
+    if (menu === 'App Lab') {
+      setAppLabFocusTrigger((prev) => prev + 1);
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const renderActiveContainer = () => {
     switch (activeMenu) {
       case 'Home':
+        return (
+          <HomeView
+            theme={theme}
+            contentItems={contentItems}
+            onNavigateMenu={handleHeroNavigate}
+          />
+        );
       case 'Notes':
         return (
           <NewsView
@@ -272,7 +288,7 @@ export function App() {
           />
         );
       case 'Profile':
-        return <ProfileView theme={theme} contentItems={contentItems} />;
+        return <ProfileView />;
       case 'Contact':
         return <ContactView />;
       case 'Admin':
@@ -313,18 +329,6 @@ export function App() {
         isAuthenticated={canWrite}
         onOpenAdminLogin={() => setAuthModalOpen(true)}
         onLogoutAdmin={() => void handleLogoutAdmin()}
-      />
-
-      <Hero
-        onNavigateMenu={(menu) => {
-          setActiveMenu(menu);
-          if (menu === 'App Lab') {
-            setAppLabFocusTrigger((prev) => prev + 1);
-            return;
-          }
-          const mainEl = document.getElementById('main-content');
-          if (mainEl) mainEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }}
       />
 
       <main id="main-content" tabIndex={-1}>

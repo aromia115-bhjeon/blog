@@ -38,14 +38,7 @@ export function Header({
   const handleMenuClick = (menu: ActiveMenu) => {
     onSelectMenu(menu);
     setMenuOpen(false);
-    if (menu === 'Home') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    const mainEl = document.getElementById('main-content');
-    if (mainEl) {
-      mainEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
