@@ -56,7 +56,6 @@ export function App() {
   const [pendingAction, setPendingAction] = useState<PendingAuthAction | null>(null);
   const [activeContentTarget, setActiveContentTarget] = useState<ContentEditorTarget | null>(null);
   const [isMigrating, setIsMigrating] = useState(false);
-  const [appLabFocusTrigger, setAppLabFocusTrigger] = useState(0);
 
   // Only the authenticated owner can enter Admin mode or create/edit/delete cards.
   const canWrite = Boolean(supabaseUser) || localAuthenticated;
@@ -227,25 +226,10 @@ export function App() {
     setActiveMenu(menu);
   };
 
-  const handleHeroNavigate = (menu: ActiveMenu) => {
-    handleSelectMenu(menu);
-    if (menu === 'App Lab') {
-      setAppLabFocusTrigger((prev) => prev + 1);
-      return;
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   const renderActiveContainer = () => {
     switch (activeMenu) {
       case 'Home':
-        return (
-          <HomeView
-            theme={theme}
-            contentItems={contentItems}
-            onNavigateMenu={handleHeroNavigate}
-          />
-        );
+        return <HomeView theme={theme} contentItems={contentItems} />;
       case 'Notes':
         return (
           <NewsView
@@ -282,7 +266,7 @@ export function App() {
         return (
           <AIPlayView
             items={itemsFor('App Lab')}
-            focusLatestTrigger={appLabFocusTrigger}
+            focusLatestTrigger={0}
             onAddNew={canWrite ? () => requestContentAction({ mode: 'add', category: 'App Lab' }) : undefined}
             onEditItem={canWrite ? (item) => requestContentAction({ mode: 'edit', item }) : undefined}
           />
