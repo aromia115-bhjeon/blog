@@ -96,7 +96,11 @@ export function Header({
                 <span>관리 모드</span>
               </button>
               {onLogoutAdmin && (
-                <button type="button" className="icon-btn" onClick={onLogoutAdmin}>
+                <button
+                  type="button"
+                  className="icon-btn header-action-logout"
+                  onClick={onLogoutAdmin}
+                >
                   <span>로그아웃</span>
                 </button>
               )}
@@ -152,19 +156,36 @@ export function Header({
               </li>
             ))}
             {isAuthenticated ? (
-              <li>
-                <a
-                  href="#admin-mode"
-                  className="mobile-nav-link"
-                  aria-current={activeMenu === 'Admin' ? 'page' : undefined}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleMenuClick('Admin');
-                  }}
-                >
-                  관리 모드 (카드 추가)
-                </a>
-              </li>
+              <>
+                <li>
+                  <a
+                    href="#admin-mode"
+                    className={`mobile-nav-link ${activeMenu === 'Admin' ? 'is-active' : ''}`}
+                    aria-current={activeMenu === 'Admin' ? 'page' : undefined}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleMenuClick('Admin');
+                    }}
+                  >
+                    관리 모드 (카드 추가)
+                  </a>
+                </li>
+                {onLogoutAdmin && (
+                  <li>
+                    <button
+                      type="button"
+                      className="mobile-nav-link"
+                      style={{ width: '100%', textAlign: 'left', background: 'none', border: 'none' }}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onLogoutAdmin();
+                      }}
+                    >
+                      로그아웃
+                    </button>
+                  </li>
+                )}
+              </>
             ) : (
               onOpenAdminLogin && (
                 <li>

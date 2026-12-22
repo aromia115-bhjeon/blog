@@ -226,10 +226,21 @@ export function App() {
     setActiveMenu(menu);
   };
 
+  const handleHeroNavigate = (menu: ActiveMenu) => {
+    handleSelectMenu(menu);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const renderActiveContainer = () => {
     switch (activeMenu) {
       case 'Home':
-        return <HomeView theme={theme} contentItems={contentItems} />;
+        return (
+          <HomeView
+            theme={theme}
+            contentItems={contentItems}
+            onNavigateMenu={handleHeroNavigate}
+          />
+        );
       case 'Notes':
         return (
           <NewsView
