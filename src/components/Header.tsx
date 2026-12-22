@@ -38,6 +38,10 @@ export function Header({
   const handleMenuClick = (menu: ActiveMenu) => {
     onSelectMenu(menu);
     setMenuOpen(false);
+    if (menu === 'Home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const mainEl = document.getElementById('main-content');
     if (mainEl) {
       mainEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -53,8 +57,7 @@ export function Header({
           aria-label={`${BLOG_IDENTITY.name} 홈으로 이동`}
           onClick={(e) => {
             e.preventDefault();
-            onSelectMenu('Notes');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            handleMenuClick('Home');
           }}
         >
           <span className="brand-mark" aria-hidden="true">
@@ -144,7 +147,7 @@ export function Header({
               <li key={item.id}>
                 <a
                   href={item.href}
-                  className="mobile-nav-link"
+                  className={`mobile-nav-link ${activeMenu === item.label ? 'is-active' : ''}`}
                   aria-current={activeMenu === item.label ? 'page' : undefined}
                   onClick={(e) => {
                     e.preventDefault();

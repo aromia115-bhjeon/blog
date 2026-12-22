@@ -40,7 +40,7 @@ type PendingAuthAction = { kind: 'content'; target: ContentEditorTarget };
 
 export function App() {
   const { theme, toggleTheme } = useTheme();
-  const [activeMenu, setActiveMenu] = useState<ActiveMenu>('Notes');
+  const [activeMenu, setActiveMenu] = useState<ActiveMenu>('Home');
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
 
   const [contentItems, setContentItems] = usePersistedState<ContentItem[]>(
@@ -134,7 +134,7 @@ export function App() {
     }
     setSupabaseUser(null);
     if (activeMenu === 'Admin') {
-      setActiveMenu('Notes');
+      setActiveMenu('Home');
     }
   };
 
@@ -220,8 +220,16 @@ export function App() {
   const itemsFor = (cat: ContentCategory) =>
     contentItems.filter((item) => item.category === cat);
 
+  const handleSelectMenu = (menu: ActiveMenu) => {
+    setAuthModalOpen(false);
+    setPendingAction(null);
+    setActiveContentTarget(null);
+    setActiveMenu(menu);
+  };
+
   const renderActiveContainer = () => {
     switch (activeMenu) {
+      case 'Home':
       case 'Notes':
         return (
           <NewsView
@@ -301,7 +309,7 @@ export function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         activeMenu={activeMenu}
-        onSelectMenu={setActiveMenu}
+        onSelectMenu={handleSelectMenu}
         isAuthenticated={canWrite}
         onOpenAdminLogin={() => setAuthModalOpen(true)}
         onLogoutAdmin={() => void handleLogoutAdmin()}

@@ -30,6 +30,7 @@ export const BLOG_IDENTITY = {
 } as const;
 
 export const NAV_ITEMS: NavItem[] = [
+  { id: 'home', label: 'Home', href: '#top' },
   { id: 'notes', label: 'Notes', href: '#notes' },
   { id: 'artworks', label: 'Artworks', href: '#artworks' },
   { id: 'cinema', label: 'Cinema', href: '#cinema' },
@@ -43,6 +44,11 @@ export const MENU_METADATA: Record<
   ActiveMenu,
   { eyebrow: string; title: string; description: string }
 > = {
+  Home: {
+    eyebrow: 'Editorial Magazine · Agentic & Multimodal AI',
+    title: 'Notes',
+    description: '',
+  },
   Notes: {
     eyebrow: 'Editorial Magazine · Agentic & Multimodal AI',
     title: 'Notes',
