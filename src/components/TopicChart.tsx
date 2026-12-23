@@ -14,7 +14,7 @@ import {
 } from 'chart.js';
 import { ARCHIVE_CATEGORIES, STACK_RADAR_DATA } from '../data/blogData';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
-import type { ContentCategory, ContentItem, ThemeMode } from '../types/blog';
+import type { ActiveMenu, ContentCategory, ContentItem, ThemeMode } from '../types/blog';
 import { getCategoryItemCounts } from '../utils/contentHelpers';
 
 Chart.register(
@@ -35,7 +35,16 @@ interface TopicChartProps {
   theme: ThemeMode;
   selectedCategoryId: string | null;
   items?: ContentItem[];
+  onSelectMenu?: (menu: ActiveMenu) => void;
 }
+
+const CAPABILITY_MENU_MAP: ReadonlyArray<ActiveMenu> = [
+  'Artworks',
+  'Notes',
+  'App Lab',
+  'Cinema',
+  'Profile',
+];
 
 const DOUGHNUT_BASE_COLORS = [
   '#2563eb',
@@ -48,7 +57,12 @@ const DOUGHNUT_BASE_COLORS = [
   '#334155',
 ];
 
-export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChartProps) {
+export function TopicChart({
+  theme,
+  selectedCategoryId,
+  items = [],
+  onSelectMenu,
+}: TopicChartProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartRef = useRef<Chart | null>(null);
   const [chartView, setChartView] = useState<ChartView>('categories');
@@ -123,6 +137,20 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
           maintainAspectRatio: false,
           animation: reducedMotion ? false : { duration: 450 },
           cutout: '62%',
+          onHover: (event, elements) => {
+            const target = event.native?.target as HTMLCanvasElement | null;
+            if (target) {
+              target.style.cursor = elements.length > 0 && onSelectMenu ? 'pointer' : 'default';
+            }
+          },
+          onClick: (_event, elements) => {
+            if (!elements.length || !onSelectMenu) return;
+            const idx = elements[0].index;
+            const targetMenu = ARCHIVE_CATEGORIES[idx]?.label as ActiveMenu | undefined;
+            if (targetMenu) {
+              onSelectMenu(targetMenu);
+            }
+          },
           plugins: {
             legend: {
               display: false,
@@ -131,6 +159,7 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
               backgroundColor: isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.96)',
               titleColor: isDark ? '#f8fafc' : '#0f172a',
               bodyColor: isDark ? '#e2e8f0' : '#1e293b',
+              footerColor: isDark ? '#93c5fd' : '#2563eb',
               borderColor: isDark ? 'rgba(148, 163, 184, 0.3)' : 'rgba(15, 23, 42, 0.14)',
               borderWidth: 1,
               padding: 10,
@@ -141,6 +170,11 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
                   const rawLabel = ARCHIVE_CATEGORIES[ctx.dataIndex]?.label ?? String(ctx.label);
                   const count = Number(ctx.parsed ?? 0);
                   return ` ${rawLabel}: ${count}건 (${formatPercent(count)}%)`;
+                },
+                afterLabel: (ctx) => {
+                  if (!onSelectMenu) return '';
+                  const rawLabel = ARCHIVE_CATEGORIES[ctx.dataIndex]?.label;
+                  return rawLabel ? ` 클릭하여 ${rawLabel}로 이동` : '';
                 },
               },
             },
@@ -172,6 +206,20 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
           responsive: true,
           maintainAspectRatio: false,
           animation: reducedMotion ? false : { duration: 450 },
+          onHover: (event, elements) => {
+            const target = event.native?.target as HTMLCanvasElement | null;
+            if (target) {
+              target.style.cursor = elements.length > 0 && onSelectMenu ? 'pointer' : 'default';
+            }
+          },
+          onClick: (_event, elements) => {
+            if (!elements.length || !onSelectMenu) return;
+            const idx = elements[0].index;
+            const targetMenu = CAPABILITY_MENU_MAP[idx];
+            if (targetMenu) {
+              onSelectMenu(targetMenu);
+            }
+          },
           scales: {
             r: {
               min: 0,
@@ -192,6 +240,21 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
             legend: {
               display: false,
             },
+            tooltip: {
+              backgroundColor: isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.96)',
+              titleColor: isDark ? '#f8fafc' : '#0f172a',
+              bodyColor: isDark ? '#e2e8f0' : '#1e293b',
+              borderColor: isDark ? 'rgba(148, 163, 184, 0.3)' : 'rgba(15, 23, 42, 0.14)',
+              borderWidth: 1,
+              padding: 10,
+              callbacks: {
+                afterLabel: (ctx) => {
+                  if (!onSelectMenu) return '';
+                  const targetMenu = CAPABILITY_MENU_MAP[ctx.dataIndex];
+                  return targetMenu ? ` 클릭하여 ${targetMenu}로 이동` : '';
+                },
+              },
+            },
           },
         },
       };
@@ -205,7 +268,7 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
         chartRef.current = null;
       }
     };
-  }, [theme, chartView, selectedCategoryId, reducedMotion, legendItems]);
+  }, [theme, chartView, selectedCategoryId, reducedMotion, legendItems, onSelectMenu]);
 
   return (
     <div className="chart-panel">
@@ -247,8 +310,8 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
           role="img"
           aria-label={
             chartView === 'categories'
-              ? '블로그 5대 콘텐츠 카테고리 분포 도넛 차트'
-              : '생성형 AI 및 웹 개발 역량 레이더 차트'
+              ? '원형 그래프 조각을 클릭하면 해당 카테고리로 이동합니다. 블로그 5대 콘텐츠 카테고리 분포 도넛 차트'
+              : '핵심 역량 포인트를 클릭하면 관련 섹션으로 이동합니다. 생성형 AI 및 웹 개발 역량 레이더 차트'
           }
         />
       </div>
@@ -257,14 +320,21 @@ export function TopicChart({ theme, selectedCategoryId, items = [] }: TopicChart
         <ul className="chart-legend-list" aria-label="5대 카테고리 분포 범례">
           {legendItems.map((entry) => (
             <li key={entry.id} className="chart-legend-item">
-              <span
-                className="chart-legend-dot"
-                style={{ backgroundColor: entry.color }}
-                aria-hidden="true"
-              />
-              <span className="chart-legend-text">
-                {entry.label} ({entry.count}건 · {entry.percent}%)
-              </span>
+              <button
+                type="button"
+                className="chart-legend-btn"
+                onClick={() => onSelectMenu?.(entry.label as ActiveMenu)}
+                aria-label={`${entry.label} 섹션으로 이동 (${entry.count}건, ${entry.percent}%)`}
+              >
+                <span
+                  className="chart-legend-dot"
+                  style={{ backgroundColor: entry.color }}
+                  aria-hidden="true"
+                />
+                <span className="chart-legend-text">
+                  {entry.label} ({entry.count}건 · {entry.percent}%)
+                </span>
+              </button>
             </li>
           ))}
         </ul>
