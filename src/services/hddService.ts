@@ -1,5 +1,10 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import type { HddSnapshotSource, HddUsageSnapshot, WeeklyHddStat } from '../types/blog';
+import type {
+  HddGranularity,
+  HddPeriodStat,
+  HddSnapshotSource,
+  HddUsageSnapshot,
+} from '../types/blog';
 
 const LOCAL_MANUAL_HDD_KEY = 'bhjeon-hdd-manual-snapshots';
 
@@ -168,27 +173,46 @@ export function extractAvailableDrives(snapshots: HddUsageSnapshot[]): string[] 
   return Array.from(set).sort();
 }
 
-export function aggregateWeeklyHddStats(
+function getMonthKey(snapshot: HddUsageSnapshot): string {
+  const d = new Date(snapshot.recorded_at);
+  if (!Number.isNaN(d.getTime())) {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    return `${year}-${month}`;
+  }
+  const match = snapshot.week_key.match(/^(\d{4})-W(\d{2})$/);
+  if (match) {
+    const year = Number(match[1]);
+    const week = Number(match[2]);
+    const approxDate = new Date(Date.UTC(year, 0, 1 + (week - 1) * 7));
+    return `${approxDate.getUTCFullYear()}-${String(approxDate.getUTCMonth() + 1).padStart(2, '0')}`;
+  }
+  return snapshot.week_key.slice(0, 7);
+}
+
+export function aggregateHddStats(
   snapshots: HddUsageSnapshot[],
   selectedDrive: string,
-): WeeklyHddStat[] {
-  const byWeek = new Map<string, HddUsageSnapshot[]>();
+  granularity: HddGranularity = 'weekly',
+): HddPeriodStat[] {
+  const byPeriod = new Map<string, HddUsageSnapshot[]>();
 
   for (const snap of snapshots) {
     if (selectedDrive !== 'ALL' && snap.drive !== selectedDrive) continue;
-    const list = byWeek.get(snap.week_key) ?? [];
+    const key = granularity === 'monthly' ? getMonthKey(snap) : snap.week_key;
+    const list = byPeriod.get(key) ?? [];
     list.push(snap);
-    byWeek.set(snap.week_key, list);
+    byPeriod.set(key, list);
   }
 
-  const weeks = Array.from(byWeek.keys()).sort();
-  const result: WeeklyHddStat[] = [];
+  const periods = Array.from(byPeriod.keys()).sort();
+  const result: HddPeriodStat[] = [];
 
-  for (let i = 0; i < weeks.length; i++) {
-    const weekKey = weeks[i];
-    const items = byWeek.get(weekKey) ?? [];
+  for (let i = 0; i < periods.length; i++) {
+    const periodKey = periods[i];
+    const items = byPeriod.get(periodKey) ?? [];
 
-    // Per drive in the week, take the latest recorded snapshot
+    // Per drive in the period (week or month), take the latest recorded snapshot
     const latestByDrive = new Map<string, HddUsageSnapshot>();
     for (const item of items) {
       const prev = latestByDrive.get(item.drive);
@@ -223,7 +247,8 @@ export function aggregateWeeklyHddStats(
       : null;
 
     result.push({
-      week_key: weekKey,
+      period_key: periodKey,
+      week_key: periodKey,
       drive: selectedDrive,
       total_gb: totalGb,
       used_gb: usedGb,
@@ -237,4 +262,11 @@ export function aggregateWeeklyHddStats(
   }
 
   return result;
+}
+
+export function aggregateWeeklyHddStats(
+  snapshots: HddUsageSnapshot[],
+  selectedDrive: string,
+): HddPeriodStat[] {
+  return aggregateHddStats(snapshots, selectedDrive, 'weekly');
 }

@@ -15,13 +15,13 @@ import {
 } from 'chart.js';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import {
-  aggregateWeeklyHddStats,
+  aggregateHddStats,
   extractAvailableDrives,
   fetchHddSnapshots,
   getIsoWeekKey,
   saveManualHddSnapshot,
 } from '../services/hddService';
-import type { HddUsageSnapshot, ThemeMode } from '../types/blog';
+import type { HddGranularity, HddUsageSnapshot, ThemeMode } from '../types/blog';
 
 Chart.register(
   LineController,
@@ -36,7 +36,7 @@ Chart.register(
   Legend,
 );
 
-type HddChartMode = 'line' | 'bar';
+type HddChartType = 'line' | 'bar';
 
 interface HddUsageChartProps {
   theme: ThemeMode;
@@ -65,7 +65,8 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
   const [dataOrigin, setDataOrigin] = useState<'supabase' | 'local-json'>('local-json');
   const [loading, setLoading] = useState(true);
   const [selectedDrive, setSelectedDrive] = useState<string>('ALL');
-  const [chartMode, setChartMode] = useState<HddChartMode>('line');
+  const [granularity, setGranularity] = useState<HddGranularity>('weekly');
+  const [chartType, setChartType] = useState<HddChartType>('line');
 
   // Admin manual check modal state
   const [manualModalOpen, setManualModalOpen] = useState(false);
@@ -92,16 +93,16 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
 
   const availableDrives = useMemo(() => extractAvailableDrives(snapshots), [snapshots]);
 
-  const weeklyStats = useMemo(
-    () => aggregateWeeklyHddStats(snapshots, selectedDrive),
-    [snapshots, selectedDrive],
+  const periodStats = useMemo(
+    () => aggregateHddStats(snapshots, selectedDrive, granularity),
+    [snapshots, selectedDrive, granularity],
   );
 
-  const latestStat = weeklyStats.length > 0 ? weeklyStats[weeklyStats.length - 1] : null;
+  const latestStat = periodStats.length > 0 ? periodStats[periodStats.length - 1] : null;
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || weeklyStats.length === 0) return;
+    if (!canvas || periodStats.length === 0) return;
 
     if (chartRef.current) {
       chartRef.current.destroy();
@@ -112,9 +113,9 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
     const textColor = isDark ? '#94a3b8' : '#475569';
     const gridColor = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(100, 116, 139, 0.16)';
 
-    const labels = weeklyStats.map((s) => s.week_key);
-    const usedSeries = weeklyStats.map((s) => s.used_gb);
-    const freeSeries = weeklyStats.map((s) => s.free_gb);
+    const labels = periodStats.map((s) => s.period_key);
+    const usedSeries = periodStats.map((s) => s.used_gb);
+    const freeSeries = periodStats.map((s) => s.free_gb);
 
     const commonOptions = {
       responsive: true,
@@ -169,7 +170,7 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
       },
     };
 
-    if (chartMode === 'line') {
+    if (chartType === 'line') {
       const lineConfig: ChartConfiguration<'line'> = {
         type: 'line',
         data: {
@@ -233,7 +234,7 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
         chartRef.current = null;
       }
     };
-  }, [theme, chartMode, weeklyStats, reducedMotion]);
+  }, [theme, granularity, chartType, periodStats, reducedMotion]);
 
   const handleManualSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -306,10 +307,10 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
     <div className="chart-panel hdd-panel">
       <div className="chart-panel-header">
         <div>
-          <h3 className="chart-panel-title">PC HDD 주별 사용 추이 &amp; 잔여 용량</h3>
+          <h3 className="chart-panel-title">PC HDD 사용 추이 &amp; 잔여 용량</h3>
           <p className="chart-panel-sub">
-            주 1회 자동 점검 · 수동 점검 기반 스토리지 현황 (
-            {dataOrigin === 'supabase' ? 'Supabase 실시간 연동' : '로컬 스냅샷 기준'})
+            {granularity === 'weekly' ? '주별' : '월별'} 스토리지 현황 ·{' '}
+            {dataOrigin === 'supabase' ? 'Supabase 실시간 연동' : '로컬 스냅샷 기준'}
           </p>
         </div>
 
@@ -338,24 +339,41 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
             ))}
           </div>
 
-          <div className="chart-toggle-group" role="tablist" aria-label="차트 형태 전환">
+          <div className="chart-toggle-group" role="group" aria-label="집계 단위 선택">
             <button
               type="button"
-              role="tab"
-              aria-selected={chartMode === 'line'}
-              className={`chart-toggle-btn ${chartMode === 'line' ? 'is-active' : ''}`}
-              onClick={() => setChartMode('line')}
+              aria-pressed={granularity === 'weekly'}
+              className={`chart-toggle-btn ${granularity === 'weekly' ? 'is-active' : ''}`}
+              onClick={() => setGranularity('weekly')}
             >
-              추이 선형
+              주별
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={chartMode === 'bar'}
-              className={`chart-toggle-btn ${chartMode === 'bar' ? 'is-active' : ''}`}
-              onClick={() => setChartMode('bar')}
+              aria-pressed={granularity === 'monthly'}
+              className={`chart-toggle-btn ${granularity === 'monthly' ? 'is-active' : ''}`}
+              onClick={() => setGranularity('monthly')}
             >
-              주별 막대
+              월별
+            </button>
+          </div>
+
+          <div className="chart-toggle-group" role="group" aria-label="그래프 형식 선택">
+            <button
+              type="button"
+              aria-pressed={chartType === 'line'}
+              className={`chart-toggle-btn ${chartType === 'line' ? 'is-active' : ''}`}
+              onClick={() => setChartType('line')}
+            >
+              선형
+            </button>
+            <button
+              type="button"
+              aria-pressed={chartType === 'bar'}
+              className={`chart-toggle-btn ${chartType === 'bar' ? 'is-active' : ''}`}
+              onClick={() => setChartType('bar')}
+            >
+              막대
             </button>
           </div>
 
@@ -392,7 +410,9 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
           </div>
 
           <div className="hdd-kpi-card">
-            <span className="hdd-kpi-label">전주 대비 변화</span>
+            <span className="hdd-kpi-label">
+              {granularity === 'weekly' ? '전주 대비 변화' : '전월 대비 변화'}
+            </span>
             <strong
               className={`hdd-kpi-value ${
                 latestStat.delta_used_gb !== null && latestStat.delta_used_gb > 0
@@ -403,10 +423,12 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
               }`}
             >
               {latestStat.delta_used_gb === null
-                ? '기준 주차'
+                ? granularity === 'weekly'
+                  ? '기준 주차'
+                  : '기준 월'
                 : `${latestStat.delta_used_gb > 0 ? '+' : ''}${latestStat.delta_used_gb} GB`}
             </strong>
-            <span className="hdd-kpi-sub">{latestStat.week_key} 기준</span>
+            <span className="hdd-kpi-sub">{latestStat.period_key} 기준</span>
           </div>
 
           <div className="hdd-kpi-card">

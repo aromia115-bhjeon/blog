@@ -1263,6 +1263,10 @@
   gap: 8px;
 }
 
+.hdd-header-controls .chart-toggle-group {
+  flex-shrink: 0;
+}
+
 .hdd-check-btn {
   padding: 7px 12px;
   font-size: 0.78rem;

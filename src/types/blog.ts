@@ -95,6 +95,7 @@ export interface OperatorProfile {
 }
 
 export type HddSnapshotSource = 'scheduled' | 'manual';
+export type HddGranularity = 'weekly' | 'monthly';
 
 export interface HddUsageSnapshot {
   id?: number | string;
@@ -108,7 +109,8 @@ export interface HddUsageSnapshot {
   source: HddSnapshotSource;
 }
 
-export interface WeeklyHddStat {
+export interface HddPeriodStat {
+  period_key: string;
   week_key: string;
   drive: string;
   total_gb: number;
@@ -120,3 +122,5 @@ export interface WeeklyHddStat {
   recorded_at: string;
   source: HddSnapshotSource;
 }
+
+export type WeeklyHddStat = HddPeriodStat;
