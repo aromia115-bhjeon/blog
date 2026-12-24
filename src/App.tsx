@@ -238,7 +238,6 @@ export function App() {
           <HomeView
             theme={theme}
             contentItems={contentItems}
-            canWrite={canWrite}
             onNavigateMenu={handleHeroNavigate}
           />
         );
@@ -327,7 +326,7 @@ export function App() {
         onLogoutAdmin={() => void handleLogoutAdmin()}
       />
 
-      <main id="main-content" tabIndex={-1}>
+      <main id="main-content" tabIndex={-1} style={{ overflowX: 'clip' }}>
         {storageWarning && (
           <div className="container" style={{ paddingTop: 16 }}>
             <div

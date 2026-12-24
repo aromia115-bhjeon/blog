@@ -131,6 +131,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  overflow: visible;
 }
 
 .chart-panel-header {
