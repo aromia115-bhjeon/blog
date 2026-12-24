@@ -52,15 +52,18 @@ function readLocalManualSnapshots(): HddUsageSnapshot[] {
   }
 }
 
-function mergeSnapshots(base: HddUsageSnapshot[], overrides: HddUsageSnapshot[]): HddUsageSnapshot[] {
+export function mergeHddSnapshotsByDriveAndBucket(
+  existing: HddUsageSnapshot[],
+  incoming: HddUsageSnapshot[],
+): HddUsageSnapshot[] {
   const map = new Map<string, HddUsageSnapshot>();
-  for (const item of base) {
-    map.set(`${item.host_name}|${item.drive}|${item.week_key}`, item);
-  }
-  for (const item of overrides) {
-    const key = `${item.host_name}|${item.drive}|${item.week_key}`;
-    const existing = map.get(key);
-    if (!existing || new Date(item.recorded_at).getTime() >= new Date(existing.recorded_at).getTime()) {
+  for (const item of [...existing, ...incoming]) {
+    const key = `${item.drive}|${item.week_key}`;
+    const prev = map.get(key);
+    if (
+      !prev ||
+      new Date(item.recorded_at).getTime() >= new Date(prev.recorded_at).getTime()
+    ) {
       map.set(key, item);
     }
   }
@@ -89,7 +92,7 @@ export async function fetchHddSnapshots(): Promise<{
           .map((row) => normalizeSnapshot(row as Partial<HddUsageSnapshot>))
           .filter((x): x is HddUsageSnapshot => x !== null);
         return {
-          snapshots: mergeSnapshots(normalized, localOverrides),
+          snapshots: mergeHddSnapshotsByDriveAndBucket(normalized, localOverrides),
           origin: 'supabase',
         };
       }
@@ -108,7 +111,7 @@ export async function fetchHddSnapshots(): Promise<{
         ? json.map(normalizeSnapshot).filter((x): x is HddUsageSnapshot => x !== null)
         : [];
       return {
-        snapshots: mergeSnapshots(normalized, localOverrides),
+        snapshots: mergeHddSnapshotsByDriveAndBucket(normalized, localOverrides),
         origin: 'local-json',
       };
     }
@@ -145,7 +148,7 @@ export async function saveManualHddSnapshot(input: {
 
   // Always persist locally so UI updates immediately
   const existingLocal = readLocalManualSnapshots();
-  const mergedLocal = mergeSnapshots(existingLocal, [normalized]);
+  const mergedLocal = mergeHddSnapshotsByDriveAndBucket(existingLocal, [normalized]);
   if (typeof window !== 'undefined') {
     localStorage.setItem(LOCAL_MANUAL_HDD_KEY, JSON.stringify(mergedLocal));
   }

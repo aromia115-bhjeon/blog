@@ -19,6 +19,7 @@ import {
   extractAvailableDrives,
   fetchHddSnapshots,
   getIsoWeekKey,
+  mergeHddSnapshotsByDriveAndBucket,
   saveManualHddSnapshot,
 } from '../services/hddService';
 import type { HddGranularity, HddUsageSnapshot, ThemeMode } from '../types/blog';
@@ -37,6 +38,7 @@ Chart.register(
 );
 
 type HddChartType = 'line' | 'bar';
+type HddRangeMode = 'active' | 'full';
 
 interface HddUsageChartProps {
   theme: ThemeMode;
@@ -67,6 +69,9 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
   const [selectedDrive, setSelectedDrive] = useState<string>('ALL');
   const [granularity, setGranularity] = useState<HddGranularity>('weekly');
   const [chartType, setChartType] = useState<HddChartType>('line');
+  const [rangeMode, setRangeMode] = useState<HddRangeMode>('active');
+  const [startBucket, setStartBucket] = useState<string>('');
+  const [endBucket, setEndBucket] = useState<string>('');
 
   // Admin manual check modal state
   const [manualModalOpen, setManualModalOpen] = useState(false);
@@ -98,11 +103,47 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
     [snapshots, selectedDrive, granularity],
   );
 
-  const latestStat = actualStats.length > 0 ? actualStats[actualStats.length - 1] : null;
+  // Reset start/end filter when granularity or drive changes
+  useEffect(() => {
+    setStartBucket('');
+    setEndBucket('');
+  }, [granularity, selectedDrive]);
+
+  const filteredActualStats = useMemo(() => {
+    return actualStats.filter((stat) => {
+      if (startBucket && stat.period_key < startBucket) return false;
+      if (endBucket && stat.period_key > endBucket) return false;
+      return true;
+    });
+  }, [actualStats, startBucket, endBucket]);
+
+  const chartPoints = useMemo(() => {
+    if (rangeMode === 'active') {
+      return filteredActualStats.map((stat) => ({
+        period_key: stat.period_key,
+        used_gb: stat.used_gb as number | null,
+        free_gb: stat.free_gb as number | null,
+        total_gb: stat.total_gb as number | null,
+        has_data: true,
+      }));
+    }
+    return buckets.filter((b) => {
+      if (startBucket && b.period_key < startBucket) return false;
+      if (endBucket && b.period_key > endBucket) return false;
+      return true;
+    });
+  }, [rangeMode, buckets, filteredActualStats, startBucket, endBucket]);
+
+  const latestStat =
+    filteredActualStats.length > 0
+      ? filteredActualStats[filteredActualStats.length - 1]
+      : null;
+  const totalSlots = granularity === 'weekly' ? 52 : 36;
+  const unitLabel = granularity === 'weekly' ? '주' : '개월';
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || buckets.length === 0) return;
+    if (!canvas || chartPoints.length === 0) return;
 
     if (chartRef.current) {
       chartRef.current.destroy();
@@ -113,9 +154,9 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
     const textColor = isDark ? '#94a3b8' : '#475569';
     const gridColor = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(100, 116, 139, 0.16)';
 
-    const labels = buckets.map((b) => b.period_key);
-    const usedSeries = buckets.map((b) => b.used_gb);
-    const freeSeries = buckets.map((b) => b.free_gb);
+    const labels = chartPoints.map((b) => b.period_key);
+    const usedSeries = chartPoints.map((b) => b.used_gb);
+    const freeSeries = chartPoints.map((b) => b.free_gb);
 
     const commonOptions = {
       responsive: true,
@@ -168,9 +209,9 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
           callbacks: {
             title: (items: Array<{ label?: string }>) => items[0]?.label ?? '',
             label: (ctx: { dataIndex: number; dataset: { label?: string }; parsed: { y: number | null } }) => {
-              const bucket = buckets[ctx.dataIndex];
-              if (!bucket?.has_data || ctx.parsed.y === null) {
-                return ` ${ctx.dataset.label}: 미수집`;
+              const point = chartPoints[ctx.dataIndex];
+              if (!point?.has_data || ctx.parsed.y === null) {
+                return ` ${ctx.dataset.label}: 기록 없음`;
               }
               return ` ${ctx.dataset.label}: ${Number(ctx.parsed.y).toLocaleString()} GB`;
             },
@@ -245,7 +286,7 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
         chartRef.current = null;
       }
     };
-  }, [theme, granularity, chartType, buckets, reducedMotion]);
+  }, [theme, granularity, chartType, rangeMode, chartPoints, reducedMotion]);
 
   const handleManualSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -290,23 +331,28 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
       const text = await file.text();
       const parsed = JSON.parse(text) as HddUsageSnapshot[];
       if (!Array.isArray(parsed)) throw new Error('배열 형식의 JSON 파일이 아닙니다.');
-      let count = 0;
+      const incoming: HddUsageSnapshot[] = [];
       for (const item of parsed) {
         if (!item.drive || typeof item.total_gb !== 'number') continue;
-        await saveManualHddSnapshot({
-          host_name: item.host_name,
-          drive: item.drive,
-          total_gb: item.total_gb,
-          used_gb: item.used_gb,
-          free_gb: item.free_gb,
-          week_key: item.week_key,
-          source: 'manual',
+        incoming.push({
+          host_name: item.host_name || 'BHJEON-PC',
+          drive: String(item.drive).toUpperCase().endsWith(':')
+            ? String(item.drive).toUpperCase()
+            : `${String(item.drive).toUpperCase()}:`,
+          total_gb: Number(item.total_gb),
+          used_gb: Number(item.used_gb ?? 0),
+          free_gb: Number(item.free_gb ?? Math.max(0, Number(item.total_gb) - Number(item.used_gb ?? 0))),
+          recorded_at: item.recorded_at || new Date().toISOString(),
+          week_key: item.week_key || getIsoWeekKey(),
+          source: item.source === 'scheduled' ? 'scheduled' : 'manual',
         });
-        count++;
       }
-      const res = await fetchHddSnapshots();
-      setSnapshots(res.snapshots);
-      setFormMessage(`${count}건의 스냅샷을 가져와 반영했습니다.`);
+      const merged = mergeHddSnapshotsByDriveAndBucket(snapshots, incoming);
+      for (const snap of incoming) {
+        await saveManualHddSnapshot(snap);
+      }
+      setSnapshots(merged);
+      setFormMessage(`${incoming.length}건의 스냅샷을 (드라이브, 기간) 기준으로 병합 반영했습니다.`);
     } catch (err) {
       setFormMessage(err instanceof Error ? err.message : 'JSON 파일을 읽지 못했습니다.');
     } finally {
@@ -318,10 +364,24 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
     <div className="chart-panel hdd-panel">
       <div className="chart-panel-header">
         <div>
-          <h3 className="chart-panel-title">PC HDD 사용 추이 &amp; 잔여 용량</h3>
+          <div className="hdd-title-row">
+            <h3 className="chart-panel-title">PC HDD 사용 추이 &amp; 잔여 용량</h3>
+            <span className="hdd-coverage-badge">
+              데이터 보유: {filteredActualStats.length}
+              {unitLabel}
+              {rangeMode === 'full' ? ` / ${totalSlots}${unitLabel}` : ''}
+            </span>
+          </div>
           <p className="chart-panel-sub">
-            {granularity === 'weekly' ? '주별 (최근 1년 · 52주)' : '월별 (최근 3년 · 36개월)'} 기준 ·{' '}
-            {dataOrigin === 'supabase' ? 'Supabase 실시간 연동' : '로컬 스냅샷 기준'}
+            {rangeMode === 'active'
+              ? `최근 기록 (${filteredActualStats.length}${unitLabel})`
+              : granularity === 'weekly'
+                ? '주별 (최근 1년 · 52주)'
+                : '월별 (최근 3년 · 36개월)'}{' '}
+            {startBucket || endBucket
+              ? `· 구간 ${startBucket || '처음'} ~ ${endBucket || '최신'} `
+              : ''}
+            · {dataOrigin === 'supabase' ? 'Supabase 실시간 연동' : '로컬 스냅샷 기준'}
           </p>
         </div>
 
@@ -368,6 +428,57 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
               월별
             </button>
           </div>
+
+          <div className="chart-toggle-group" role="group" aria-label="보기 범위 선택">
+            <button
+              type="button"
+              aria-pressed={rangeMode === 'active'}
+              className={`chart-toggle-btn ${rangeMode === 'active' ? 'is-active' : ''}`}
+              onClick={() => setRangeMode('active')}
+            >
+              최근 기록
+            </button>
+            <button
+              type="button"
+              aria-pressed={rangeMode === 'full'}
+              className={`chart-toggle-btn ${rangeMode === 'full' ? 'is-active' : ''}`}
+              onClick={() => setRangeMode('full')}
+            >
+              전체 기간
+            </button>
+          </div>
+
+          {actualStats.length > 1 && (
+            <div className="hdd-period-filter" aria-label="기간 범위 필터">
+              <select
+                aria-label="시작 기간"
+                className="hdd-period-select"
+                value={startBucket}
+                onChange={(e) => setStartBucket(e.target.value)}
+              >
+                <option value="">시작 전체</option>
+                {actualStats.map((s) => (
+                  <option key={`start-${s.period_key}`} value={s.period_key}>
+                    {s.period_key}
+                  </option>
+                ))}
+              </select>
+              <span className="hdd-period-sep">~</span>
+              <select
+                aria-label="종료 기간"
+                className="hdd-period-select"
+                value={endBucket}
+                onChange={(e) => setEndBucket(e.target.value)}
+              >
+                <option value="">종료 최신</option>
+                {actualStats.map((s) => (
+                  <option key={`end-${s.period_key}`} value={s.period_key}>
+                    {s.period_key}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="chart-toggle-group" role="group" aria-label="그래프 형식 선택">
             <button
