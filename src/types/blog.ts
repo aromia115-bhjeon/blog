@@ -124,3 +124,11 @@ export interface HddPeriodStat {
 }
 
 export type WeeklyHddStat = HddPeriodStat;
+
+export interface HddTimelineBucket {
+  period_key: string;
+  used_gb: number | null;
+  free_gb: number | null;
+  total_gb: number | null;
+  has_data: boolean;
+}

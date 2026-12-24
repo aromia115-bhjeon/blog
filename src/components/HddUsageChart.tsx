@@ -15,7 +15,7 @@ import {
 } from 'chart.js';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import {
-  aggregateHddStats,
+  buildPeriodBuckets,
   extractAvailableDrives,
   fetchHddSnapshots,
   getIsoWeekKey,
@@ -93,16 +93,16 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
 
   const availableDrives = useMemo(() => extractAvailableDrives(snapshots), [snapshots]);
 
-  const periodStats = useMemo(
-    () => aggregateHddStats(snapshots, selectedDrive, granularity),
+  const { buckets, actualStats } = useMemo(
+    () => buildPeriodBuckets(snapshots, selectedDrive, granularity),
     [snapshots, selectedDrive, granularity],
   );
 
-  const latestStat = periodStats.length > 0 ? periodStats[periodStats.length - 1] : null;
+  const latestStat = actualStats.length > 0 ? actualStats[actualStats.length - 1] : null;
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || periodStats.length === 0) return;
+    if (!canvas || buckets.length === 0) return;
 
     if (chartRef.current) {
       chartRef.current.destroy();
@@ -113,9 +113,9 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
     const textColor = isDark ? '#94a3b8' : '#475569';
     const gridColor = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(100, 116, 139, 0.16)';
 
-    const labels = periodStats.map((s) => s.period_key);
-    const usedSeries = periodStats.map((s) => s.used_gb);
-    const freeSeries = periodStats.map((s) => s.free_gb);
+    const labels = buckets.map((b) => b.period_key);
+    const usedSeries = buckets.map((b) => b.used_gb);
+    const freeSeries = buckets.map((b) => b.free_gb);
 
     const commonOptions = {
       responsive: true,
@@ -130,6 +130,9 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
           grid: { display: false },
           ticks: {
             color: textColor,
+            autoSkip: true,
+            maxTicksLimit: granularity === 'weekly' ? 10 : 12,
+            maxRotation: 0,
             font: { size: 11, weight: 500 },
           },
         },
@@ -163,8 +166,14 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
           borderWidth: 1,
           padding: 10,
           callbacks: {
-            label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) =>
-              ` ${ctx.dataset.label}: ${Number(ctx.parsed.y ?? 0).toLocaleString()} GB`,
+            title: (items: Array<{ label?: string }>) => items[0]?.label ?? '',
+            label: (ctx: { dataIndex: number; dataset: { label?: string }; parsed: { y: number | null } }) => {
+              const bucket = buckets[ctx.dataIndex];
+              if (!bucket?.has_data || ctx.parsed.y === null) {
+                return ` ${ctx.dataset.label}: 미수집`;
+              }
+              return ` ${ctx.dataset.label}: ${Number(ctx.parsed.y).toLocaleString()} GB`;
+            },
           },
         },
       },
@@ -184,7 +193,8 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
               borderWidth: 2.5,
               tension: 0.3,
               fill: true,
-              pointRadius: 4,
+              spanGaps: false,
+              pointRadius: 3.5,
               pointHoverRadius: 6,
             },
             {
@@ -195,7 +205,8 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
               borderWidth: 2.5,
               tension: 0.3,
               fill: true,
-              pointRadius: 4,
+              spanGaps: false,
+              pointRadius: 3.5,
               pointHoverRadius: 6,
             },
           ],
@@ -213,13 +224,13 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
               label: '사용량 (GB)',
               data: usedSeries,
               backgroundColor: isDark ? 'rgba(96, 165, 250, 0.8)' : 'rgba(37, 99, 235, 0.82)',
-              borderRadius: 6,
+              borderRadius: 4,
             },
             {
               label: '잔여 용량 (GB)',
               data: freeSeries,
               backgroundColor: isDark ? 'rgba(52, 211, 153, 0.78)' : 'rgba(16, 185, 129, 0.78)',
-              borderRadius: 6,
+              borderRadius: 4,
             },
           ],
         },
@@ -234,7 +245,7 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
         chartRef.current = null;
       }
     };
-  }, [theme, granularity, chartType, periodStats, reducedMotion]);
+  }, [theme, granularity, chartType, buckets, reducedMotion]);
 
   const handleManualSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -309,7 +320,7 @@ export function HddUsageChart({ theme, canWrite = false }: HddUsageChartProps) {
         <div>
           <h3 className="chart-panel-title">PC HDD 사용 추이 &amp; 잔여 용량</h3>
           <p className="chart-panel-sub">
-            {granularity === 'weekly' ? '주별' : '월별'} 스토리지 현황 ·{' '}
+            {granularity === 'weekly' ? '주별 (최근 1년 · 52주)' : '월별 (최근 3년 · 36개월)'} 기준 ·{' '}
             {dataOrigin === 'supabase' ? 'Supabase 실시간 연동' : '로컬 스냅샷 기준'}
           </p>
         </div>

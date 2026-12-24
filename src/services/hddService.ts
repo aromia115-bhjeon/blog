@@ -3,6 +3,7 @@ import type {
   HddGranularity,
   HddPeriodStat,
   HddSnapshotSource,
+  HddTimelineBucket,
   HddUsageSnapshot,
 } from '../types/blog';
 
@@ -269,4 +270,86 @@ export function aggregateWeeklyHddStats(
   selectedDrive: string,
 ): HddPeriodStat[] {
   return aggregateHddStats(snapshots, selectedDrive, 'weekly');
+}
+
+export function buildPeriodBuckets(
+  snapshots: HddUsageSnapshot[],
+  selectedDrive: string,
+  granularity: HddGranularity = 'weekly',
+): {
+  buckets: HddTimelineBucket[];
+  actualStats: HddPeriodStat[];
+} {
+  const actualStats = aggregateHddStats(snapshots, selectedDrive, granularity);
+  const statsMap = new Map<string, HddPeriodStat>();
+  for (const stat of actualStats) {
+    statsMap.set(stat.period_key, stat);
+  }
+
+  // 기준 시점: 최신 스냅샷의 recorded_at (없으면 현재 시각)
+  let anchorDate = new Date();
+  const validDates = snapshots
+    .map((s) => new Date(s.recorded_at).getTime())
+    .filter((t) => !Number.isNaN(t));
+  if (validDates.length > 0) {
+    anchorDate = new Date(Math.max(...validDates));
+  }
+
+  const keys: string[] = [];
+  if (granularity === 'weekly') {
+    // 최근 1년간 (52주) ISO 주차 슬롯 생성 (과거 -> 현재 오름차순)
+    const seen = new Set<string>();
+    for (let offset = 51; offset >= 0; offset--) {
+      const d = new Date(anchorDate);
+      d.setDate(d.getDate() - offset * 7);
+      const wk = getIsoWeekKey(d);
+      if (!seen.has(wk)) {
+        seen.add(wk);
+        keys.push(wk);
+      }
+    }
+    // 혹시 52개 미만이면 하루씩 보정해 정확히 52주 확보
+    let extraDays = 52 * 7;
+    while (keys.length < 52) {
+      extraDays += 7;
+      const d = new Date(anchorDate);
+      d.setDate(d.getDate() - extraDays);
+      const wk = getIsoWeekKey(d);
+      if (!seen.has(wk)) {
+        seen.add(wk);
+        keys.unshift(wk);
+      }
+    }
+  } else {
+    // 최근 3년간 (36개월) YYYY-MM 슬롯 생성 (과거 -> 현재 오름차순)
+    const anchorYear = anchorDate.getFullYear();
+    const anchorMonth = anchorDate.getMonth();
+    for (let offset = 35; offset >= 0; offset--) {
+      const d = new Date(anchorYear, anchorMonth - offset, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      keys.push(key);
+    }
+  }
+
+  const buckets: HddTimelineBucket[] = keys.map((key) => {
+    const found = statsMap.get(key);
+    if (found) {
+      return {
+        period_key: key,
+        used_gb: found.used_gb,
+        free_gb: found.free_gb,
+        total_gb: found.total_gb,
+        has_data: true,
+      };
+    }
+    return {
+      period_key: key,
+      used_gb: null,
+      free_gb: null,
+      total_gb: null,
+      has_data: false,
+    };
+  });
+
+  return { buckets, actualStats };
 }
