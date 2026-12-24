@@ -1,0 +1,112 @@
+﻿[
+    {
+        "host_name":  "BHJEON-PC",
+        "drive":  "C:",
+        "total_gb":  931.5,
+        "used_gb":  512.4,
+        "free_gb":  419.1,
+        "recorded_at":  "2026-11-29T09:00:00+09:00",
+        "week_key":  "2026-W48",
+        "source":  "scheduled"
+    },
+    {
+        "host_name":  "BHJEON-PC",
+        "drive":  "D:",
+        "total_gb":  1863.0,
+        "used_gb":  980.2,
+        "free_gb":  882.8,
+        "recorded_at":  "2026-11-29T09:00:00+09:00",
+        "week_key":  "2026-W48",
+        "source":  "scheduled"
+    },
+    {
+        "host_name":  "BHJEON-PC",
+        "drive":  "C:",
+        "total_gb":  931.5,
+        "used_gb":  524.8,
+        "free_gb":  406.7,
+        "recorded_at":  "2026-12-06T09:00:00+09:00",
+        "week_key":  "2026-W49",
+        "source":  "scheduled"
+    },
+    {
+        "host_name":  "BHJEON-PC",
+        "drive":  "D:",
+        "total_gb":  1863.0,
+        "used_gb":  1005.6,
+        "free_gb":  857.4,
+        "recorded_at":  "2026-12-06T09:00:00+09:00",
+        "week_key":  "2026-W49",
+        "source":  "scheduled"
+    },
+    {
+        "host_name":  "BHJEON-PC",
+        "drive":  "C:",
+        "total_gb":  931.5,
+        "used_gb":  531.0,
+        "free_gb":  400.5,
+        "recorded_at":  "2026-12-13T09:00:00+09:00",
+        "week_key":  "2026-W50",
+        "source":  "scheduled"
+    },
+    {
+        "host_name":  "BHJEON-PC",
+        "drive":  "D:",
+        "total_gb":  1863.0,
+        "used_gb":  1038.4,
+        "free_gb":  824.6,
+        "recorded_at":  "2026-12-13T09:00:00+09:00",
+        "week_key":  "2026-W50",
+        "source":  "scheduled"
+    },
+    {
+        "host_name":  "BHJEON-PC",
+        "drive":  "C:",
+        "total_gb":  931.5,
+        "used_gb":  546.2,
+        "free_gb":  385.3,
+        "recorded_at":  "2026-12-20T09:00:00+09:00",
+        "week_key":  "2026-W51",
+        "source":  "scheduled"
+    },
+    {
+        "host_name":  "BHJEON-PC",
+        "drive":  "D:",
+        "total_gb":  1863.0,
+        "used_gb":  1062.0,
+        "free_gb":  801.0,
+        "recorded_at":  "2026-12-20T09:00:00+09:00",
+        "week_key":  "2026-W51",
+        "source":  "scheduled"
+    },
+    {
+        "host_name":  "BOOK-7S944CM4KD",
+        "drive":  "C:",
+        "total_gb":  457.31,
+        "used_gb":  388.65,
+        "free_gb":  68.66,
+        "recorded_at":  "2026-12-24T14:50:17+09:00",
+        "week_key":  "2026-W52",
+        "source":  "manual"
+    },
+    {
+        "host_name":  "BHJEON-PC",
+        "drive":  "C:",
+        "total_gb":  931.5,
+        "used_gb":  552.7,
+        "free_gb":  378.8,
+        "recorded_at":  "2026-12-24T14:00:00+09:00",
+        "week_key":  "2026-W52",
+        "source":  "manual"
+    },
+    {
+        "host_name":  "BHJEON-PC",
+        "drive":  "D:",
+        "total_gb":  1863.0,
+        "used_gb":  1074.5,
+        "free_gb":  788.5,
+        "recorded_at":  "2026-12-24T14:00:00+09:00",
+        "week_key":  "2026-W52",
+        "source":  "manual"
+    }
+]

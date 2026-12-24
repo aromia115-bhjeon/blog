@@ -93,3 +93,30 @@ export interface OperatorProfile {
   imageAlt: string;
   keywords: string[];
 }
+
+export type HddSnapshotSource = 'scheduled' | 'manual';
+
+export interface HddUsageSnapshot {
+  id?: number | string;
+  host_name: string;
+  drive: string;
+  total_gb: number;
+  used_gb: number;
+  free_gb: number;
+  recorded_at: string;
+  week_key: string;
+  source: HddSnapshotSource;
+}
+
+export interface WeeklyHddStat {
+  week_key: string;
+  drive: string;
+  total_gb: number;
+  used_gb: number;
+  free_gb: number;
+  used_percent: number;
+  free_percent: number;
+  delta_used_gb: number | null;
+  recorded_at: string;
+  source: HddSnapshotSource;
+}

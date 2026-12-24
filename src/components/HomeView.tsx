@@ -1,4 +1,5 @@
 import type { ActiveMenu, ContentItem, ThemeMode } from '../types/blog';
+import { HddUsageChart } from './HddUsageChart';
 import { Hero } from './Hero';
 import { TopicChart } from './TopicChart';
 import './ContentContainers.css';
@@ -6,10 +7,16 @@ import './ContentContainers.css';
 interface HomeViewProps {
   theme: ThemeMode;
   contentItems: ContentItem[];
+  canWrite?: boolean;
   onNavigateMenu: (menu: ActiveMenu) => void;
 }
 
-export function HomeView({ theme, contentItems, onNavigateMenu }: HomeViewProps) {
+export function HomeView({
+  theme,
+  contentItems,
+  canWrite = false,
+  onNavigateMenu,
+}: HomeViewProps) {
   return (
     <>
       <Hero onNavigateMenu={onNavigateMenu} />
@@ -22,6 +29,8 @@ export function HomeView({ theme, contentItems, onNavigateMenu }: HomeViewProps)
             items={contentItems}
             onSelectMenu={onNavigateMenu}
           />
+
+          <HddUsageChart theme={theme} canWrite={canWrite} />
         </div>
       </section>
     </>

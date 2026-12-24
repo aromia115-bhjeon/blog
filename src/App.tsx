@@ -238,6 +238,7 @@ export function App() {
           <HomeView
             theme={theme}
             contentItems={contentItems}
+            canWrite={canWrite}
             onNavigateMenu={handleHeroNavigate}
           />
         );
